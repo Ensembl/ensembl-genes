@@ -38,7 +38,7 @@ mkdocs = [
     "mkdocs-material",
     "mkdocs-gen-files",
     "mkdocstrings[python]",
-    "pymdown-extensions==12.1",
+    "pymdown-extensions==13.1.2",
     "mkdocs-literate-nav",
     "mkdocs-section-index",
     "mkdocs-coverage",
