@@ -28,7 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 docs = [
-    "sphinx>=7,<9",
+    "sphinx>=7,<10",
     "myst-parser",
     "furo",
 ]
