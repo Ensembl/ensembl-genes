@@ -2,7 +2,7 @@
 
 This is one real run-level record copied from the generated pig-pilot handover
 JSON. It is followed by an explanation of what each field is for and where the
-value came from.
+value came from. The current pilot release is `r2`.
 
 The example is a draft handover. Run-level `track_source` entries use the ENA
 Browser URL convention from the earlier handover payloads. They are generated
@@ -26,7 +26,7 @@ generation rejects `--dummy-track-source`.
   },
   "dataset_type": "expression_tracks",
   "description": "Sus scrofa RNA-seq rnaseq coverage track for run DRR169427 (forward strand) on GCA_000003025.6. Genebuild data-check pilot.",
-  "label": "pig-pilot-20261104-r1",
+  "label": "pig-pilot-20261104-r2",
   "name": "sus_scrofa_pilot_run_GCA_000003025_6_DRR169427_coverage_forward",
   "team_responsible": "genebuild",
   "track_files": {
@@ -91,10 +91,10 @@ generation rejects `--dummy-track-source`.
       ],
       "study_accession": "PRJDB7878"
     },
-    "schema_version": "transcriptomic-selection-0.3.1",
+    "schema_version": "transcriptomic-selection-0.3.2",
     "selection_id": "sus_scrofa_pilot_run_GCA_000003025_6_DRR169427_coverage_forward",
     "selection_hierarchy": [
-      "tissue",
+      "tissue_group",
       "biosample",
       "run"
     ],
@@ -135,7 +135,7 @@ generation rejects `--dummy-track-source`.
 
 | Field | Purpose | Source in this record |
 | --- | --- | --- |
-| `schema_version` | Version of the internal transcriptomic payload convention. | Renderer/project convention: `transcriptomic-selection-0.3.1`. |
+| `schema_version` | Version of the internal transcriptomic payload convention. | Renderer/project convention: `transcriptomic-selection-0.3.2`. |
 | `selection_id` | Internal identity of the selected track product. | Same deterministic identity as the outer `name`; includes assembly and stable entity identity. |
 | `selection_level` | States what biological entity the record represents. | Derived from the product manifest: `run`. Tissue aggregates use `tissue`. |
 | `data_type` | Describes the assay/data family. | Project convention: `rnaseq`. |
@@ -143,8 +143,8 @@ generation rejects `--dummy-track-source`.
 | `target_genome` | Makes the target genome explicit inside the project payload. | Species and assembly accession from the selected-run/processing manifests; `assembly_uuid` is copied from the required outer field and validated for equality. |
 | `metadata` | Browser-facing biological/filter metadata with an extensible value shape. | Field names use canonical snake-case names and values use field-specific display rules where defined. Each field is `{ "value": ... , "provenance": ... }`; relationship identifiers remain in the payload-level `provenance`. |
 | `provenance` | Keeps the source relationships needed to trace the record back. | ENA run/BioSample/study accessions and aggregate identifiers. Source-BAM lineage belongs in the outer `track_source`. |
-| `selection_hierarchy` | Describes the intended navigation/relationship order. | Command default: `tissue,biosample,run`; this is separate from per-field metadata and does not imply `hierarchy_level` values. |
-| `schema_version` | Versions this project-defined metadata payload. | Renderer/project convention: `transcriptomic-selection-0.3.1`. |
+| `selection_hierarchy` | Describes the intended navigation/relationship order for this record. | Command default: `tissue_group,biosample,run`; the builder emits the prefix through the record's `selection_level` (`run` → all three; `tissue` → `tissue_group`; `biosample` → `tissue_group,biosample`). |
+| `schema_version` | Versions this project-defined metadata payload. | Renderer/project convention: `transcriptomic-selection-0.3.2`. |
 
 ## `metadata` fields
 
@@ -153,7 +153,8 @@ generation rejects `--dummy-track-source`.
 | `organism.value` | Biological species facet. | BioSample `organism` attribute. |
 | `genotype.value` | Genotype facet when explicitly supplied. | BioSample `genotype` attribute. |
 | `sex.value` | Sex facet when explicitly supplied. | BioSample `sex` attribute. |
-| `tissue.value` | Tissue/anatomy facet. | BioSample tissue/organism-part/anatomy attribute; missing values remain missing. |
+| `tissue.value` | Tissue/anatomy facet. | Raw BioSample tissue/organism-part/anatomy attribute; missing values remain missing. |
+| `tissue_group.value` | Canonical group used to build and select tissue aggregates. | Reviewed run-to-tissue_group map shared by run and aggregate products. |
 | `study.value` | Study/project facet when useful for display or filtering. | ENA run metadata `study_accession`. The source identifier is also retained in `provenance.study_accession`. |
 
 Each metadata field also has a `provenance` object containing the source system,
@@ -170,6 +171,12 @@ identifiers, canonical metadata field names, and the provenance requirement
 for normalized values. File format and role are represented by the outer
 handover fields rather than repeated inside this payload. Extra fields remain
 allowed because the Confluence contract does not yet define this nested schema.
+
+The generated identity is assembly-qualified: `name` and `selection_id` use
+the deterministic form
+`<species>_pilot_<selection-level>_<assembly>_<entity>_<product>`. The assembly
+component is intentional because the same biological entity may have tracks
+for more than one target assembly.
 
 The JSON Schema can be emitted with:
 

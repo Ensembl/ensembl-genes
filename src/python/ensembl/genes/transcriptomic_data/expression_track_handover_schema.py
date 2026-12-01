@@ -36,6 +36,7 @@ ATTRIBUTE_ALIASES: dict[str, set[str]] = {
     },
     "genotype": {"genotype"},
     "treatment": {"treatment"},
+    "tissue_group": {"tissue group", "tissue_group", "canonical tissue", "canonical_tissue"},
     "condition": {"condition"},
     "disease": {"disease", "disease status", "disease_status"},
     "timepoint": {"timepoint", "time point", "time_point"},

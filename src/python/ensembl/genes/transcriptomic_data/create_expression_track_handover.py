@@ -54,7 +54,7 @@ from ensembl.genes.transcriptomic_data.validate_expression_track_handover import
 )
 
 
-SCHEMA_VERSION = "transcriptomic-selection-0.3.1"
+SCHEMA_VERSION = "transcriptomic-selection-0.3.2"
 DATASET_TYPE = "expression_tracks"
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 MD5_RE = re.compile(r"^[0-9a-fA-F]{32}$")
@@ -127,6 +127,7 @@ class ProductRow(TypedDict):
     run_accession: str
     aggregate_id: str
     aggregate_label: str
+    aggregate_level: str
     gca_accession: str
     track_type: str
     product_slug: str
@@ -656,6 +657,11 @@ def product_row_from_raw(
             if level == "aggregate"
             else ""
         ),
+        aggregate_level=(
+            first(raw, "aggregate_type", "selection_level", "level") or "tissue"
+            if level == "aggregate"
+            else ""
+        ),
         gca_accession=first(raw, "gca_accession", "assembly_accession", "assembly"),
         track_type=config["track_type"],
         product_slug=product_slug,
@@ -849,6 +855,62 @@ def validate_selected_metadata(
     return diagnostics
 
 
+def load_run_to_tissue(path: Path | None, selected: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Load the reviewed run-to-tissue-group map and require exact run coverage."""
+    if path is None:
+        fail("--run-to-tissue is required for a final handover")
+    mapping: dict[str, str] = {}
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        for line_number, row in enumerate(reader, 2):
+            run_id = first(row, "run_accession", "source_entity_id", "run_id")
+            group = first(row, "tissue_group")
+            if not run_id or not group:
+                fail(f"{path}:{line_number}: run accession and tissue_group are required")
+            if run_id in mapping:
+                fail(f"{path}:{line_number}: duplicate tissue_group mapping for {run_id}")
+            if first(row, "review_status").casefold() != "reviewed":
+                fail(f"{path}:{line_number}: tissue_group assignment for {run_id} is not marked reviewed")
+            if not first(row, "reviewed_by") or not first(row, "reviewed_at"):
+                fail(f"{path}:{line_number}: tissue_group assignment for {run_id} lacks reviewer evidence")
+            if group.casefold() in {"uncharacterized", "unknown", "none"}:
+                fail(f"{path}:{line_number}: unresolved tissue_group for {run_id}: {group}")
+            mapping[run_id] = group
+    missing = set(selected) - set(mapping)
+    extra = set(mapping) - set(selected)
+    if missing or extra:
+        fail(f"run-to-tissue map does not match selected runs; missing={sorted(missing)}, extra={sorted(extra)}")
+    return mapping
+
+
+def validate_aggregate_membership(
+    rows: list[ProductRow], mapping: Mapping[str, str]
+) -> list[Diagnostic]:
+    """Require aggregate source membership to match reviewed tissue-group assignments."""
+    expected: dict[str, set[str]] = defaultdict(set)
+    for run_id, group in mapping.items():
+        expected[group].add(run_id)
+    observed: dict[tuple[str, str], set[str]] = {}
+    diagnostics: list[Diagnostic] = []
+    for row in rows:
+        if row["selection_level"] != "aggregate":
+            continue
+        key = (row["aggregate_id"], row["aggregate_label"])
+        members = set(row["source_runs"])
+        if row["aggregate_label"] not in expected:
+            add_diagnostic(diagnostics, "unknown_tissue_group", "aggregate label is absent from reviewed map", aggregate_id=key[0], tissue_group=key[1])
+        elif members != expected[row["aggregate_label"]]:
+            add_diagnostic(diagnostics, "aggregate_membership_mismatch", "aggregate source runs differ from reviewed tissue_group membership", aggregate_id=key[0], tissue_group=key[1], missing=sorted(expected[row["aggregate_label"]] - members), extra=sorted(members - expected[row["aggregate_label"]]))
+        prior = observed.get(key)
+        if prior is not None and prior != members:
+            add_diagnostic(diagnostics, "aggregate_product_membership_conflict", "aggregate products disagree on source runs", aggregate_id=key[0])
+        observed[key] = members
+    for group in expected:
+        if not any(label == group for _, label in observed):
+            add_diagnostic(diagnostics, "missing_tissue_group_aggregate", "reviewed tissue_group has no aggregate products", tissue_group=group)
+    return diagnostics
+
+
 def validate_product_row(
     row: ProductRow,
     selected: Mapping[str, Mapping[str, str]],
@@ -1033,7 +1095,11 @@ def build_track_name(
     species: str, row: Mapping[str, Any], assembly_accession: str | None = None
 ) -> str:
     """Build a stable identifier including assembly and entity identity."""
-    scope = "run" if row["selection_level"] == "run" else "tissue"
+    scope = (
+        "run"
+        if row["selection_level"] == "run"
+        else row.get("aggregate_level", "tissue")
+    )
     assembly = accession_slug(
         assembly_accession or row.get("gca_accession") or "unknown_assembly"
     )
@@ -1056,7 +1122,10 @@ def build_track_description(species: str, gca: str, row: Mapping[str, Any]) -> s
             f"{detail} on {gca}. Genebuild data-check pilot."
         )
     count = row.get("source_count") or len(row.get("source_runs", []))
-    detail = f"tissue group {row['aggregate_label']}"
+    detail = (
+        f"{row.get('aggregate_level', 'tissue')} group "
+        f"{row['aggregate_label']}"
+    )
     if row["alignment_strand"]:
         detail += f" ({row['alignment_strand']} strand)"
     return (
@@ -1102,6 +1171,19 @@ def track_source_for_row(
     }
 
 
+def hierarchy_for_level(hierarchy: list[str], selection_level: str) -> list[str]:
+    """Return the configured hierarchy through the selected entity level."""
+    hierarchy_level = "tissue_group" if selection_level == "tissue" else selection_level
+    try:
+        cutoff = hierarchy.index(hierarchy_level)
+    except ValueError as exc:
+        raise HandoverError(
+            f"{hierarchy_level!r} is not present in selection hierarchy "
+            f"{hierarchy!r}"
+        ) from exc
+    return hierarchy[: cutoff + 1]
+
+
 # pylint: disable=too-many-arguments
 def render_outer_record(
     row: ProductRow,
@@ -1109,7 +1191,7 @@ def render_outer_record(
     assembly: AssemblyResolution,
     metadata: dict[str, dict[str, Any]],
     provenance: dict[str, Any],
-    selection_level: Literal["run", "tissue"],
+    selection_level: str,
     display_label: str,
     track_source: dict[str, str] | None,
 ) -> dict[str, Any]:
@@ -1128,7 +1210,9 @@ def render_outer_record(
         },
         "metadata": metadata,
         "provenance": provenance,
-        "selection_hierarchy": args.selection_hierarchy,
+        "selection_hierarchy": hierarchy_for_level(
+            args.selection_hierarchy, selection_level
+        ),
     }
     record: dict[str, Any] = {
         "team_responsible": args.team,
@@ -1156,6 +1240,7 @@ def render_run_record(
     run: Mapping[str, Any],
     sample: Mapping[str, Any],
     source_bams: Mapping[str, Mapping[str, Any]],
+    tissue_group: str,
 ) -> dict[str, Any]:
     """Render a run-level product and its BioSample metadata."""
     metadata: dict[str, dict[str, Any]] = {}
@@ -1182,6 +1267,9 @@ def render_run_record(
         "biosample_accession": sample["sample_accession"],
         "run_accessions": [row["run_accession"]],
     }
+    metadata["tissue_group"] = metadata_field(
+        "tissue_group", tissue_group, "reviewed_run_to_tissue_map", "tissue_group", row["run_accession"], tissue_group
+    )
     if run.get("study_accession"):
         provenance["study_accession"] = run["study_accession"]
     provenance.update(row["provenance"])
@@ -1203,19 +1291,24 @@ def render_aggregate_record(
     assembly: AssemblyResolution,
 ) -> dict[str, Any]:
     """Render an aggregate product and its aggregate metadata."""
+    aggregate_level = row["aggregate_level"]
+    aggregate_field = canonical_metadata_field_name(aggregate_level)
     metadata = {
-        "tissue": metadata_field(
-            "tissue",
-            presentable_label("tissue", row["aggregate_label"]),
+        aggregate_field: metadata_field(
+            aggregate_field,
+            presentable_label(aggregate_field, row["aggregate_label"]),
             "aggregate_manifest",
             "aggregate_label",
             row["aggregate_id"],
             row["aggregate_label"],
         )
     }
+    metadata["tissue_group"] = metadata_field(
+        "tissue_group", row["aggregate_label"], "reviewed_run_to_tissue_map", "tissue_group", row["aggregate_id"], row["aggregate_label"]
+    )
     aggregate_metadata = dict(row["metadata"])
-    # The structured tissue field is authoritative for aggregate records.
-    aggregate_metadata.pop("tissue", None)
+    # The structured grouping field is authoritative for aggregate records.
+    aggregate_metadata.pop(aggregate_field, None)
     for raw_field, field_value in aggregate_metadata.items():
         field = canonical_metadata_field_name(raw_field)
         metadata[field] = metadata_field(
@@ -1237,8 +1330,8 @@ def render_aggregate_record(
         assembly,
         metadata,
         provenance,
-        "tissue",
-        presentable_label("tissue", row["aggregate_label"]),
+        row["aggregate_level"],
+        presentable_label(aggregate_field, row["aggregate_label"]),
         track_source_for_row(row, {}, args.dummy_track_source),
     )
 
@@ -1251,6 +1344,7 @@ def render_records(
     source_bams: Mapping[str, Mapping[str, Any]],
     args: argparse.Namespace,
     assembly: AssemblyResolution,
+    tissue_groups: Mapping[str, str],
 ) -> list[dict[str, Any]]:
     """Render valid normalized rows without changing validation state."""
     records: list[dict[str, Any]] = []
@@ -1269,7 +1363,7 @@ def render_records(
             if run is None or sample is None:
                 continue
             records.append(
-                render_run_record(row, args, assembly, run, sample, source_bams)
+                render_run_record(row, args, assembly, run, sample, source_bams, tissue_groups[row["run_accession"]])
             )
         else:
             records.append(render_aggregate_record(row, args, assembly))
@@ -1355,6 +1449,7 @@ def build_report(
                 args.biosamples,
                 args.run_manifest,
                 args.aggregate_manifest,
+                args.run_to_tissue,
                 args.source_bams,
             )
             if path is not None
@@ -1368,6 +1463,7 @@ def build_handover(
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[ProductRow]]:
     """Build validated handover records and their diagnostic report."""
     selected, runs, samples, source_bams, all_rows = load_handover_inputs(args)
+    tissue_groups = load_run_to_tissue(args.run_to_tissue, selected)
     assembly = resolve_assembly(
         selected, resolver or MetadataDbAssemblyResolver(args.metadata_uri)
     )
@@ -1384,18 +1480,45 @@ def build_handover(
         },
     )
     diagnostics.extend(product_diagnostics)
+    diagnostics.extend(validate_aggregate_membership(all_rows, tissue_groups))
     if args.mode == "final":
         diagnostics.extend(validate_source_bams(selected, source_bams))
 
-    output = render_records(
-        valid_rows,
-        selected,
-        runs,
-        samples,
-        source_bams,
-        args,
-        assembly,
-    )
+    hierarchy_error: str | None = None
+    if not args.selection_hierarchy or len(set(args.selection_hierarchy)) != len(
+        args.selection_hierarchy
+    ):
+        hierarchy_error = "selection hierarchy must contain unique non-empty levels"
+    else:
+        try:
+            for selection_level in {
+                "run",
+                *(
+                    "tissue"
+                    for row in valid_rows
+                    if row["selection_level"] == "aggregate"
+                ),
+            }:
+                hierarchy_for_level(args.selection_hierarchy, selection_level)
+        except HandoverError as exc:
+            hierarchy_error = str(exc)
+
+    if hierarchy_error:
+        diagnostics.append(
+            Diagnostic("error", "generated_record_invalid", hierarchy_error, {})
+        )
+        output: list[dict[str, Any]] = []
+    else:
+        output = render_records(
+            valid_rows,
+            selected,
+            runs,
+            samples,
+            source_bams,
+            args,
+            assembly,
+            tissue_groups,
+        )
     validation_errors = validate_records(output)
     if validation_errors:
         diagnostics.extend(
@@ -1467,6 +1590,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--biosamples", type=Path, required=True)
     parser.add_argument("--run-manifest", type=Path, required=True)
     parser.add_argument("--aggregate-manifest", type=Path)
+    parser.add_argument("--run-to-tissue", type=Path, required=True, help="reviewed run-to-tissue_group TSV")
     parser.add_argument("--source-bams", type=Path)
     parser.add_argument(
         "--metadata-uri",
@@ -1483,7 +1607,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--user", default="jackt@ebi.ac.uk")
     parser.add_argument(
         "--selection-hierarchy",
-        default="tissue,biosample,run",
+        default="tissue_group,biosample,run",
         type=lambda raw: [item.strip() for item in raw.split(",") if item.strip()],
     )
     parser.add_argument(

@@ -17,6 +17,7 @@ from ensembl.genes.transcriptomic_data.create_expression_track_handover import (
     HandoverError,
     MetadataDbAssemblyResolver,
     build_handover,
+    hierarchy_for_level,
     main,
     parse_args,
 )
@@ -152,6 +153,15 @@ def make_inputs(tmp_path: Path) -> dict[str, Path]:
     run_manifest = tmp_path / "run_manifest.tsv"
     write_tsv(run_manifest, run_rows)
 
+    tissue_map = tmp_path / "run_to_tissue.tsv"
+    write_tsv(
+        tissue_map,
+        [
+            {"run_accession": run_id, "tissue_group": "brain_cns", "review_status": "reviewed", "reviewed_by": "reviewer", "reviewed_at": "2026-12-01"}
+            for run_id in ("RUN1", "RUN2")
+        ],
+    )
+
     aggregate_manifest = tmp_path / "aggregate_manifest.tsv"
     aggregate_rows: list[dict[str, object]] = [
         {
@@ -177,6 +187,7 @@ def make_inputs(tmp_path: Path) -> dict[str, Path]:
         "biosamples": biosamples,
         "run_manifest": run_manifest,
         "aggregate_manifest": aggregate_manifest,
+        "run_to_tissue": tissue_map,
     }
 
 
@@ -190,6 +201,8 @@ def test_builds_expected_run_and_tissue_records(tmp_path: Path) -> None:
             str(files["run_metadata"]),
             "--biosamples",
             str(files["biosamples"]),
+            "--run-to-tissue",
+            str(files["run_to_tissue"]),
             "--run-manifest",
             str(files["run_manifest"]),
             "--aggregate-manifest",
@@ -225,7 +238,9 @@ def test_builds_expected_run_and_tissue_records(tmp_path: Path) -> None:
         record for record in output if record["name"].endswith("RUN1_coverage_forward")
     )
     payload = run_record["track_metadata_payload"]
-    assert payload["schema_version"] == "transcriptomic-selection-0.3.1"
+    assert payload["schema_version"] == "transcriptomic-selection-0.3.2"
+    assert payload["metadata"]["tissue_group"]["value"] == "brain_cns"
+    assert payload["metadata"]["tissue"]["value"] == "Brain"
     assert payload["metadata"]["tissue"]["value"] == "Brain"
     assert payload["metadata"]["genotype"]["value"] == "Wild Type"
     assert payload["metadata"]["sex"]["value"] == "Female"
@@ -248,7 +263,7 @@ def test_builds_expected_run_and_tissue_records(tmp_path: Path) -> None:
     assert payload["target_genome"]["assembly_uuid"] == (
         "00000000-0000-0000-0000-000000000001"
     )
-    assert payload["selection_hierarchy"] == ["tissue", "biosample", "run"]
+    assert payload["selection_hierarchy"] == ["tissue_group", "biosample", "run"]
     aggregate_record = next(
         record
         for record in output
@@ -258,6 +273,9 @@ def test_builds_expected_run_and_tissue_records(tmp_path: Path) -> None:
     assert aggregate_tissue["value"] == "Brain CNS"
     assert aggregate_tissue["provenance"]["source"] == "aggregate_manifest"
     assert aggregate_record["track_metadata_payload"]["display_label"] == "Brain CNS"
+    assert aggregate_record["track_metadata_payload"]["selection_hierarchy"] == [
+        "tissue_group"
+    ]
     assert "_" not in aggregate_record["track_metadata_payload"]["display_label"]
     assert {record["name"].rsplit("_", 1)[-1] for record in output} == {
         "forward",
@@ -265,6 +283,26 @@ def test_builds_expected_run_and_tissue_records(tmp_path: Path) -> None:
         "models",
         "junctions",
     }
+
+
+def test_hierarchy_is_cut_at_selection_level() -> None:
+    hierarchy = ["tissue_group", "biosample", "run"]
+
+    assert hierarchy_for_level(hierarchy, "tissue") == ["tissue_group"]
+    assert hierarchy_for_level(hierarchy, "biosample") == [
+        "tissue_group",
+        "biosample",
+    ]
+    assert hierarchy_for_level(hierarchy, "run") == hierarchy
+
+
+def test_hierarchy_rejects_unknown_selection_level() -> None:
+    try:
+        hierarchy_for_level(["tissue", "biosample", "run"], "study")
+    except HandoverError as exc:
+        assert "study" in str(exc)
+    else:
+        raise AssertionError("unknown selection level should be rejected")
 
 
 def test_metadata_db_resolver_returns_uuid_and_linked_genomes() -> None:
@@ -306,6 +344,8 @@ def test_draft_can_emit_placeholder_track_sources(tmp_path: Path) -> None:
             str(files["run_metadata"]),
             "--biosamples",
             str(files["biosamples"]),
+            "--run-to-tissue",
+            str(files["run_to_tissue"]),
             "--run-manifest",
             str(files["run_manifest"]),
             "--aggregate-manifest",
@@ -359,6 +399,8 @@ def test_validator_reports_nested_assembly_uuid_mismatch(tmp_path: Path) -> None
             str(files["run_metadata"]),
             "--biosamples",
             str(files["biosamples"]),
+            "--run-to-tissue",
+            str(files["run_to_tissue"]),
             "--run-manifest",
             str(files["run_manifest"]),
             "--aggregate-manifest",
@@ -406,6 +448,8 @@ def test_validator_rejects_outer_and_nested_inconsistencies(tmp_path: Path) -> N
             str(files["run_metadata"]),
             "--biosamples",
             str(files["biosamples"]),
+            "--run-to-tissue",
+            str(files["run_to_tissue"]),
             "--run-manifest",
             str(files["run_manifest"]),
             "--aggregate-manifest",
@@ -460,6 +504,8 @@ def test_final_failure_writes_report_without_publishing_outputs(
             str(files["run_metadata"]),
             "--biosamples",
             str(files["biosamples"]),
+            "--run-to-tissue",
+            str(files["run_to_tissue"]),
             "--run-manifest",
             str(files["run_manifest"]),
             "--aggregate-manifest",
@@ -508,6 +554,8 @@ def test_generator_rejects_invalid_generated_payload(
             str(files["run_metadata"]),
             "--biosamples",
             str(files["biosamples"]),
+            "--run-to-tissue",
+            str(files["run_to_tissue"]),
             "--run-manifest",
             str(files["run_manifest"]),
             "--aggregate-manifest",
