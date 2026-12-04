@@ -264,24 +264,42 @@ def derive_refseq_core_db_name(
     species_name: str,
     assembly_accession: str,
     ensembl_release: str | None = None,
+    genebuild_yyyymm: str | None = None,
 ) -> str:
     """Return the core DB name used for RefSeq core creation."""
+    from datetime import datetime
 
     species_token = species_db_name_token(species_name)
     accession_token = refseq_accession_db_token(assembly_accession)
     release = ensembl_release or core_schema_version()
-    return f"{species_token}_{accession_token}_core_{release}_1"
+
+    date_suffix = genebuild_yyyymm or datetime.now().strftime("%Y%m")
+
+    if (
+        len(date_suffix) != 6
+        or not date_suffix.isdigit()
+        or not 1 <= int(date_suffix[4:]) <= 12
+    ):
+        raise ValueError(
+            "genebuild_yyyymm must use YYYYMM format, e.g. 202612"
+        )
+
+    return f"{species_token}_{accession_token}_core_{release}_{date_suffix}"
 
 
 def derive_core_db_name(
     species_name: str,
     assembly_accession: str,
     source_config: GffSourceConfig = GENERIC_GFF_CONFIG,
+    genebuild_yyyymm: str | None = None,
 ) -> str:
     """Return the core DB name for the selected loading source."""
-
     if source_config.name == REFSEQ_CONFIG.name:
-        return derive_refseq_core_db_name(species_name, assembly_accession)
+        return derive_refseq_core_db_name(
+            species_name,
+            assembly_accession,
+            genebuild_yyyymm=genebuild_yyyymm,
+        )
 
     species_token = species_db_name_token(species_name)
     assembly_token = assembly_accession.split("_", 1)[1].replace(".", "_")
