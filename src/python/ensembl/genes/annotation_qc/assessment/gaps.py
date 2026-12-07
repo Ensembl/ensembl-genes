@@ -26,8 +26,19 @@ coincide with exon junctions, frame relation of CDS gaps (codon_boundary when
 the upstream CDS length after the first phase is a multiple of 3), donor and
 acceptor dinucleotides in transcript orientation, motif (GT-AG, GC-AG, AT-AC,
 other, too_short below 4 bp, unknown for ambiguous bases or no sequence), the
-excised sequence (up to 60 bp) and, for 3 bp in-frame CDS gaps, whether the
-excised bases are a stop codon of the sequence's table.
+excised sequence (up to 60 bp) and, for 3 bp CDS gaps at a codon boundary
+(annotated coding introns included), whether the excised bases are a stop codon
+of the sequence's table.
+
+Annotated introns, plausible splice introns and potential sequence corrections.
+Several annotations (Ensembl mammals) encode assembly corrections, such as a
+skipped base or a skipped in-frame stop codon, as introns between exon records
+without any attribute. Structure alone cannot tell these from introns, so they
+stay annotated_intron; the observations separate them: an annotated coding
+intron with a canonical motif (GT-AG, GC-AG, AT-AC) is a plausible splice
+intron, one without (too_short, other) is reported in the diagnostics as
+coding_intron_without_splice_motif with its length, frame relation, excised
+bases and excised_is_stop. No length threshold is involved.
 
 Short-gap thresholds (default 4, 10, 25, 30, 60 bp) are reporting cut-offs for
 gap.short_gap_transcripts only.
@@ -216,7 +227,7 @@ class Gaps:
         ]
         excised_stop = []
         for rec in gaps.itertuples():
-            if rec.category in NON_INTRON and rec.length == 3 and rec.frame_relation == "codon_boundary":
+            if rec.separates_cds and rec.length == 3 and rec.frame_relation == "codon_boundary":
                 table, _ = self.policy.code_for(rec.seqid)
                 if table is None or not rec.sequence_available:
                     excised_stop.append(None)
@@ -261,9 +272,14 @@ class Gaps:
             coding = all_introns[all_introns["separates_cds"].astype(bool)].drop_duplicates(distinct)
             mc = coding["motif"].value_counts()
             result.categories("spl.coding_intron_motif", {m: int(mc.get(m, 0)) for m in MOTIFS}, unit="introns")
+            coding_three = coding[coding["length"] == 3]
+            result.ratio("spl.coding_intron_excised_stop_codons",
+                         int(coding_three["excised_is_stop"].eq(True).sum()), len(coding_three))
         else:
             for metric in ("spl.annotated_intron_motif", "spl.coding_intron_motif"):
                 result.unavailable(metric, contract.NOT_APPLICABLE, "no_exon_records:cds_only_annotation", "introns")
+            result.unavailable("spl.coding_intron_excised_stop_codons", contract.NOT_APPLICABLE,
+                               "no_exon_records:cds_only_annotation", "fraction")
         if has_cds_only:
             unresolved = gaps[gaps["category"] == "unresolved_cds_gap"].drop_duplicates(distinct)
             mc = unresolved["motif"].value_counts()
@@ -285,6 +301,18 @@ class Gaps:
                 gene_id=rec.gene_id, transcript_id=rec.transcript_id, feature="CDS_gap",
                 value=int(rec.length),
                 detail=f"{rec.category}; {rec.frame_relation}; excised {rec.excised or '-'}",
+            )
+        no_motif = gaps[(gaps["category"] == "annotated_intron") & gaps["separates_cds"].astype(bool)
+                        & gaps["motif"].isin(["too_short", "other"])]
+        for rec in no_motif.itertuples():
+            stop = {True: "excised stop codon", False: "excised bases not a stop"}.get(rec.excised_is_stop, "")
+            result.diagnostic(
+                "coding_intron_without_splice_motif", "info",
+                seqid=rec.seqid, start=int(rec.gap_start) + 1, end=int(rec.gap_end), strand=rec.Strand,
+                gene_id=rec.gene_id, transcript_id=rec.transcript_id, feature="intron",
+                value=int(rec.length),
+                detail="; ".join(x for x in (f"motif {rec.motif}", f"length mod 3 = {rec.length_mod3}",
+                                             rec.frame_relation, f"excised {rec.excised or '-'}", stop) if x),
             )
         out = gaps.assign(start=gaps["gap_start"] + 1, end=gaps["gap_end"])
         result.tables["gaps"] = out[

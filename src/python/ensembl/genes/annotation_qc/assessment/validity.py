@@ -349,9 +349,16 @@ def assess(
     # -- stop-codon convention (established by cds_integrity) -----------
     if stop_convention is None:
         result.unavailable("val.stop_codon_convention", contract.NOT_AVAILABLE, "missing_input:genome")
+        result.unavailable("val.stop_codon_convention_minority", contract.NOT_AVAILABLE, "missing_input:genome",
+                           "fraction")
     else:
         result.categories(
             "val.stop_codon_convention", stop_convention["counts"], unit="transcripts"
+        )
+        ev = stop_convention["evidence"]
+        result.ratio(
+            "val.stop_codon_convention_minority", ev["minority_convention_transcripts"],
+            ev["informative_transcripts"],
         )
 
     # -- conventions and limitations ------------------------------------------

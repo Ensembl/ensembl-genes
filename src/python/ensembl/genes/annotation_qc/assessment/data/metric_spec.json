@@ -1,7 +1,7 @@
 {
  "spec_id": "unified-annotation-qc/milestone-1",
- "spec_version": "1.0",
- "definition_version": "2026-12.1",
+ "spec_version": "1.1",
+ "definition_version": "2026-12.2",
  "derived_from": "unified_annotation_qc/consolidation_20261207/UNIFIED_METRIC_CATALOGUE.tsv (catalogue_id column) and METRIC_DEFINITION_CONFLICTS.md (resolves column)",
  "comparator": {
   "contract": "1.0",
@@ -17,14 +17,15 @@
   "counting_units": "gene; transcript; transcript-level feature (a feature shared by n transcripts counts n times); unique genomic feature (distinct sequence, start, end, strand)",
   "lengths": "spliced = sum of feature lengths of one transcript; genomic span = record end - start + 1",
   "cds_vs_mrna": "CDS length counts CDS records only; transcript length counts exon records (UTR-inclusive)",
-  "gaps": "transcript exon gaps and CDS segment gaps are observed separately; a CDS gap coinciding with an exon gap is an annotated intron",
-  "stop_codon": "CDS length is reported as annotated; the convention (stop inside or adjacent after) is verified from the sequence and reported, never silently adjusted",
+  "gaps": "transcript exon gaps and CDS segment gaps are observed separately; a CDS gap coinciding with an exon gap is an annotated intron; categories follow structure only (no length threshold). Plausible splice introns and potential sequence corrections encoded as introns are told apart by stored observations: motif (canonical GT-AG/GC-AG/AT-AC vs other/too_short), length mod 3, frame relation, excised bases and excised_is_stop (every 3 bp CDS-separating gap at a codon boundary), and the coding_intron_without_splice_motif diagnostic",
+  "stop_codon": "CDS length is reported as annotated; the convention (stop inside or adjacent after) is verified from the sequence (share >= 0.95 of informative transcripts) and reported, never silently adjusted; decidable, informative, uninformative (no stop at either position) and minority-convention populations are reported explicitly",
   "phase": "GFF3/GTF phase = bases to skip at the 5' end of a CDS segment to reach the next codon; expected phase of segment i+1 = (3 - ((length_i - phase_i) mod 3)) mod 3",
   "partial": "annotated (tags cds_start_NF, cds_end_NF, mRNA_start_NF, mRNA_end_NF; attributes partial, start_range, end_range) or inferred (first segment phase != 0 implies 5' partial); inferred partiality is reported separately from annotated",
   "genetic_code": "per sequence: default table (1 unless given), overrides SEQ=TABLE; organelle-named sequences are not assessed without an explicit table (no table is assumed for mitochondria)",
-  "start_codons": "canonical ATG; alternative initiators = start codons listed by NCBI for the table (Biopython CodonTable); near-cognate = one substitution from ATG and not listed",
+  "start_codons": "canonical ATG; alternative initiators = start codons listed by NCBI for the table (Biopython CodonTable); near-cognate = one substitution from ATG and not listed: a candidate reported for review, never a valid initiation codon (not counted as a start by cds.orf_complete or the stop-codon convention); the feature branch's fixed-list classification (CTG, GTG, TTG, ACG) is kept per transcript as fb_start_status for historical comparison only",
   "exceptions": "transl_except, exception and ribosomal_slippage attributes and Selenocysteine features are kept as annotated exceptions; an internal stop at a documented position is reported as documented, not as an error",
-  "applicability": "CDS-only annotations: UTR and annotated-intron metrics not_applicable; their CDS gaps are unresolved"
+  "applicability": "CDS-only annotations: UTR and annotated-intron metrics not_applicable; their CDS gaps are unresolved",
+  "orf_eligibility": "coding composition and ORF assessment are distinct: immunoglobulin and T-cell receptor gene segments (IG_/TR_ C, D, J, V genes) are coding by biotype class (biotype-classes/1) and counted in every composition metric, but are not standalone ORFs: they are not assessed by cds.orf_complete and are not stop-convention evidence (cds.orf_eligibility; their start/stop/internal-stop observations are kept)"
  },
  "bins": {
   "length": [
@@ -1145,17 +1146,35 @@
    "group": "G03 input and structural validity",
    "module": "validity",
    "name": "Stop-codon convention",
-   "definition": "Whether CDS records include the stop codon: verified from sequence (share >= threshold, default 0.95) over informative transcripts: decidable ones (5'/3' complete, start codon of the table, in-frame length) with a stop inside or adjacent after the CDS; declared (--stop-codon-convention) or unresolved. Counts of decidable transcripts with the stop inside / adjacent after / absent are reported; absent-stop models are not evidence for either convention.",
+   "definition": "Whether CDS records include the stop codon: verified from sequence (share >= threshold, default 0.95) over informative transcripts: decidable ones (ORF-eligible, 5'/3' complete, start codon of the table, in-frame length) with a stop inside or adjacent after the CDS; declared (--stop-codon-convention) or unresolved. Counts of decidable transcripts with the stop inside / adjacent after / absent are reported; absent-stop (uninformative) models are not evidence for either convention. Changed in 2026-12.2: gene segments are no longer decidable.",
    "unit": "transcripts",
    "kind": "categorical",
-   "population": "decidable coding transcripts",
+   "population": "decidable ORF-eligible coding transcripts",
    "numerator": "",
    "denominator": "",
    "applicability": "",
    "strata": "",
    "bins": "",
-   "definition_status": "new_definition",
+   "definition_status": "new_definition_revised",
    "resolves": "C6"
+  },
+  {
+   "metric_id": "val.stop_codon_convention_minority",
+   "catalogue_id": "",
+   "group": "G03 input and structural validity",
+   "module": "validity",
+   "name": "Minority stop-codon convention",
+   "definition": "Informative transcripts placing the stop the other way from the verified or declared convention (when unresolved: the less frequent placement; validation.json names it as minority_convention) / informative transcripts.",
+   "unit": "fraction",
+   "kind": "ratio",
+   "population": "informative ORF-eligible coding transcripts",
+   "numerator": "minority-convention transcripts",
+   "denominator": "informative transcripts",
+   "applicability": "",
+   "strata": "",
+   "bins": "",
+   "definition_status": "new_definition",
+   "resolves": "Q2"
   },
   {
    "metric_id": "cds.start_codon",
@@ -1163,7 +1182,7 @@
    "group": "G04 CDS and ORF integrity",
    "module": "cds_integrity",
    "name": "Start codon",
-   "definition": "First codon of the CDS in frame (after the annotated phase of the first segment): canonical ATG; alternative initiator listed for the sequence's translation table; near-cognate (one base from ATG, not listed for the table: a potential start, not a valid one); other; ambiguous (non-ACGT); not assessable (5' partial, shorter than 3 nt, no sequence or no genetic code).",
+   "definition": "First codon of the CDS in frame (after the annotated phase of the first segment): canonical ATG; alternative initiator listed for the sequence's translation table; near-cognate (one base from ATG, not listed for the table: a potential start, not a valid one); other; ambiguous (non-ACGT); not assessable (5' partial, shorter than 3 nt, no sequence or no genetic code). Near-cognate codons are candidates only (decision Q1).",
    "unit": "transcripts",
    "kind": "categorical",
    "population": "coding transcripts",
@@ -1253,17 +1272,35 @@
    "group": "G04 CDS and ORF integrity",
    "module": "cds_integrity",
    "name": "Complete ORFs",
-   "definition": "Coding transcripts with a start codon of the table (ATG or listed alternative), a terminal stop (inside or adjacent), length in frame, no undocumented internal stop and no ambiguous base / coding transcripts assessable at both ends.",
+   "definition": "ORF-eligible coding transcripts with a start codon of the table (ATG or listed alternative; near-cognate does not count), a terminal stop (inside or adjacent), length in frame, no undocumented internal stop and no ambiguous base / ORF-eligible coding transcripts assessable at both ends. Gene segments (IG/TR C, D, J, V) are not ORF-eligible (conventions.orf_eligibility). Changed in 2026-12.2: 2026-12.1 included gene segments.",
    "unit": "fraction",
    "kind": "ratio",
-   "population": "coding transcripts assessable at both ends",
+   "population": "ORF-eligible coding transcripts assessable at both ends",
    "numerator": "complete",
    "denominator": "assessable",
    "applicability": "",
    "strata": "",
    "bins": "",
-   "definition_status": "new_definition",
+   "definition_status": "new_definition_revised",
    "resolves": ""
+  },
+  {
+   "metric_id": "cds.orf_eligibility",
+   "catalogue_id": "",
+   "group": "G04 CDS and ORF integrity",
+   "module": "cds_integrity",
+   "name": "ORF eligibility",
+   "definition": "Coding transcripts by eligibility for complete-ORF assessment: eligible; gene_segment (IG/TR C, D, J, V gene segments: coding composition, not standalone ORFs).",
+   "unit": "transcripts",
+   "kind": "categorical",
+   "population": "coding transcripts",
+   "numerator": "",
+   "denominator": "",
+   "applicability": "",
+   "strata": "",
+   "bins": "",
+   "definition_status": "new_definition",
+   "resolves": "Q4"
   },
   {
    "metric_id": "cds.genetic_code",
@@ -1289,7 +1326,7 @@
    "group": "G06 splice motifs and intron classes",
    "module": "gaps",
    "name": "Gap categories",
-   "definition": "Gaps by category: annotated_intron (gap between annotated exon records), suspected_sequence_correction (CDS gap inside one annotated exon, no documented exception), documented_sequence_correction (such a gap in a transcript with a documented exception), unresolved_cds_gap (CDS gap in a CDS-only model: splicing or other discontinuity cannot be told apart). No length threshold is used.",
+   "definition": "Gaps by category: annotated_intron (gap between annotated exon records), suspected_sequence_correction (CDS gap inside one annotated exon, no documented exception), documented_sequence_correction (such a gap in a transcript with a documented exception), cds_gap_spanning_intron (CDS gap containing an annotated intron and untranslated exonic sequence; decision Q3), unresolved_cds_gap (CDS gap in a CDS-only model: splicing or other discontinuity cannot be told apart). No length threshold is used; corrections encoded as introns stay annotated_intron and are told apart by observations (conventions.gaps).",
    "unit": "gaps",
    "kind": "categorical",
    "population": "gaps (transcript-level)",
@@ -1374,6 +1411,24 @@
    "resolves": "C3"
   },
   {
+   "metric_id": "spl.coding_intron_excised_stop_codons",
+   "catalogue_id": "cds.cds_discontinuities",
+   "group": "G06 splice motifs and intron classes",
+   "module": "gaps",
+   "name": "Coding introns excising a stop codon",
+   "definition": "Distinct annotated introns of exactly 3 bp separating two CDS segments, at a codon boundary, whose excised bases are a stop codon of the table / distinct annotated coding introns of 3 bp. Such introns are potential encoded sequence corrections (a skipped in-frame stop), not splice introns; gap.excised_stop_codons is unchanged and covers non-intron gaps only.",
+   "unit": "fraction",
+   "kind": "ratio",
+   "population": "distinct annotated coding introns of 3 bp",
+   "numerator": "excised stop",
+   "denominator": "annotated coding introns of 3 bp",
+   "applicability": "annotations with exon records",
+   "strata": "",
+   "bins": "",
+   "definition_status": "new_definition",
+   "resolves": ""
+  },
+  {
    "metric_id": "spl.unresolved_gap_motif",
    "catalogue_id": "spl.cds_intron_motif",
    "group": "G06 splice motifs and intron classes",
@@ -1445,5 +1500,12 @@
    "definition_status": "validated_reuse",
    "resolves": ""
   }
- ]
+ ],
+ "decisions": {
+  "recorded": "2026-12-07, Milestone 1 closure (definition 2026-12.2)",
+  "Q1_near_cognate_start": "approved: table-aware definition (one substitution from ATG, not an initiator of the table); feature-branch fixed list kept as fb_start_status for historical comparison; near-cognate candidates are never treated as valid initiation codons",
+  "Q2_stop_convention": "approved: threshold 0.95 over informative transcripts; informative, uninformative and minority-convention populations reported explicitly (validation.json evidence, val.stop_codon_convention, val.stop_codon_convention_minority)",
+  "Q3_cds_gap_spanning_intron": "approved: category retained",
+  "Q4_biotype_classes": "approved: biotype-classes/1 retained (coding IG/TR genes, pseudogene precedence); coding composition distinguished from eligibility for complete-ORF assessment (conventions.orf_eligibility)"
+ }
 }

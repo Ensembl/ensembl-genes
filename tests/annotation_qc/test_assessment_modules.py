@@ -271,11 +271,13 @@ def test_stop_convention_uses_informative_transcripts_only():
 
     from ensembl.genes.annotation_qc.assessment.cds_integrity import CdsIntegrity
 
-    def table(in_cds, after, none):
+    def table(in_cds, after, none, segments_after=0):
         rows = ["stop_in_cds"] * in_cds + ["stop_after_cds"] * after + ["no_stop"] * none
+        rows += ["stop_after_cds"] * segments_after
         return pd.DataFrame({
             "assessable": True, "p0": 0, "start_class": "canonical_ATG", "length_in_frame": True,
             "ambiguous_bases": 0, "annotated_end_nf": False, "terminal_stop": rows,
+            "orf_eligible": [True] * (len(rows) - segments_after) + [False] * segments_after,
         })
 
     me = SimpleNamespace(threshold=0.95, declared_convention=None)
@@ -283,8 +285,99 @@ def test_stop_convention_uses_informative_transcripts_only():
     assert (verified["value"], verified["status"]) == ("included", "verified")
     assert verified["evidence"]["informative_transcripts"] == 942
     assert verified["evidence"]["decidable_transcripts"] == 1000 and verified["counts"]["no_stop"] == 58
+    # Populations stay explicit (Q2): uninformative and minority-convention transcripts.
+    ev = verified["evidence"]
+    assert ev["uninformative_transcripts"] == 58
+    assert (ev["minority_convention"], ev["minority_convention_transcripts"]) == ("stop_after_cds", 2)
+    assert ev["share_minority_of_informative"] == 2 / 942
+    # Gene segments (not ORF-eligible, Q4) are not evidence for either convention.
+    with_segments = CdsIntegrity.convention(me, table(940, 2, 58, segments_after=500))
+    assert with_segments["evidence"]["decidable_transcripts"] == 1000
+    assert with_segments["evidence"]["not_orf_eligible_excluded"] == 500
+    assert (with_segments["value"], with_segments["status"]) == ("included", "verified")
     mixed = CdsIntegrity.convention(me, table(900, 100, 0))
     assert (mixed["value"], mixed["status"]) == ("mixed", "unresolved")
     nothing = CdsIntegrity.convention(me, table(0, 0, 10))
     assert (nothing["value"], nothing["status"]) == ("unknown", "unresolved")
     assert nothing["evidence"]["share_stop_in_cds"] is None
+
+
+def _corrections_example(tmp_path):
+    """
+    Ensembl-mammal style: t1 has two 'introns' between exon records that are sequence
+    corrections (a skipped in-frame TAA, 3 bp; a skipped single base); t2 has a 60 bp
+    GT-AG intron. Every gap is structurally an annotated intron.
+    """
+    seq = ("ATG" + "GCC" * 9) + "TAA" + ("GCC" * 10) + "G" + ("GCC" * 9 + "TAA") + "CCCCCC"
+    seq += ("ATG" + "GCC" * 9) + ("GT" + "C" * 56 + "AG") + ("GCC" * 9 + "TAA")
+    assert len(seq) == 220
+    fasta = tmp_path / "genome.fa"
+    fasta.write_text(">chrT\n" + seq + "\n")
+    rows = [("gene", 1, 94, "ID=gene:g1;gene_id=g1;biotype=protein_coding"),
+            ("mRNA", 1, 94, "ID=transcript:t1;Parent=gene:g1;transcript_id=t1;biotype=protein_coding")]
+    for s, e in ((1, 30), (34, 63), (65, 94)):
+        rows += [("exon", s, e, "Parent=transcript:t1"), ("CDS", s, e, "Parent=transcript:t1")]
+    rows += [("gene", 101, 220, "ID=gene:g2;gene_id=g2;biotype=protein_coding"),
+             ("mRNA", 101, 220, "ID=transcript:t2;Parent=gene:g2;transcript_id=t2;biotype=protein_coding")]
+    for s, e in ((101, 130), (191, 220)):
+        rows += [("exon", s, e, "Parent=transcript:t2"), ("CDS", s, e, "Parent=transcript:t2")]
+    gff3 = tmp_path / "annotation.gff3"
+    gff3.write_text("##gff-version 3\n" + "".join(
+        f"chrT\tt\t{f}\t{s}\t{e}\t.\t+\t{'0' if f == 'CDS' else '.'}\t{a}\n" for f, s, e, a in rows))
+    return fasta, gff3
+
+
+def test_corrections_encoded_as_introns_stay_distinguishable(tmp_path):
+    """No length threshold: category by structure, observations and diagnostics tell corrections apart."""
+    fasta, gff3 = _corrections_example(tmp_path)
+    collector = Gaps(load_annotation(str(gff3)))
+    genome.scan(str(fasta), [collector.visit])
+    result = collector.assess()
+    gaps = result.tables["gaps"].set_index(["transcript_id", "start"])
+    assert set(gaps["category"]) == {"annotated_intron"}
+    stop_skip, base_skip, intron = gaps.loc[("t1", 31)], gaps.loc[("t1", 64)], gaps.loc[("t2", 131)]
+    assert (stop_skip["length"], stop_skip["motif"], stop_skip["excised"]) == (3, "too_short", "TAA")
+    assert stop_skip["frame_relation"] == "codon_boundary" and stop_skip["excised_is_stop"] is True
+    assert (base_skip["length"], base_skip["motif"], base_skip["excised"]) == (1, "too_short", "G")
+    assert pd.isna(base_skip["excised_is_stop"])
+    assert (intron["length"], intron["motif"]) == (60, "GT-AG")
+    m = _metrics(result)
+    row = m.loc[("spl.coding_intron_excised_stop_codons", "all", "fraction")]
+    assert (row["numerator"], row["denominator"]) == (1, 1)
+    # The existing metric is unchanged: non-intron gaps only, none here.
+    assert m.loc[("gap.excised_stop_codons", "all", "fraction"), "status"] == contract.UNDEFINED
+    flagged = [d for d in result.diagnostics if d["code"] == "coding_intron_without_splice_motif"]
+    assert sorted((d["transcript_id"], d["start"], d["value"]) for d in flagged) == [("t1", 31, 3), ("t1", 64, 1)]
+    assert "excised stop codon" in next(d["detail"] for d in flagged if d["start"] == 31)
+    assert all(d["severity"] == "info" for d in flagged)
+
+
+def test_gene_segments_are_coding_but_not_orf_assessed(tmp_path):
+    """Q4: IG/TR gene segments count as coding composition but are not ORF-eligible."""
+    fasta, gff3 = _corrections_example(tmp_path)
+    gff3.write_text(gff3.read_text().replace("transcript_id=t2;biotype=protein_coding",
+                                             "transcript_id=t2;biotype=IG_V_gene")
+                    .replace("gene_id=g2;biotype=protein_coding", "gene_id=g2;biotype=IG_V_gene"))
+    model = load_annotation(str(gff3))
+    assert set(model.transcripts["transcript_class"]) == {"coding"}
+    assert composition.assess(model)
+    collector = CdsIntegrity(model, parse_genetic_code_policy(1, None))
+    genome.scan(str(fasta), [collector.visit])
+    result, convention = collector.assess()
+    cds = result.tables["cds"].set_index("transcript_id")
+    assert not cds.loc["t2", "orf_eligible"] and cds.loc["t2", "orf_ineligible_reason"] == "gene_segment"
+    assert pd.isna(cds.loc["t2", "orf_complete"])
+    assert cds.loc["t2", "start_class"] == "canonical_ATG" and cds.loc["t2", "terminal_stop"] == "stop_in_cds"
+    m = _metrics(result)
+    assert m.loc[("cds.orf_eligibility", "category=gene_segment", "fraction"), "numerator"] == 1
+    assert m.loc[("cds.orf_complete", "all", "fraction"), "denominator"] == 1  # t1 only
+    assert convention["evidence"]["not_orf_eligible_excluded"] == 1
+
+
+def test_near_cognate_start_is_never_a_valid_start(d0, models):
+    """Q1: a near-cognate start never makes an ORF complete and is not stop-convention evidence."""
+    _, _, cds = _cds(d0, models["gff3"])
+    near = cds[cds["start_class"] == "near_cognate"]
+    assert len(near)
+    assert not near["orf_complete"].dropna().astype(bool).any()
+    assert set(near["fb_start_status"]) <= {"near_cognate", "non_cognate"}

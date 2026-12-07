@@ -189,3 +189,15 @@ def test_missing_reference_is_reported_in_every_scope(d0, tmp_path):
     ref = ref[ref["module"] == "reference"]
     assert ref.groupby("scope").size().to_dict() == {"all": 66, "core": 66}
     assert set(ref["status"]) == {contract.NOT_AVAILABLE} and ref["value"].isna().all()
+
+
+def test_every_emitted_metric_has_a_spec_definition(d0, bundle, tmp_path):
+    """No metric row without a definition (cmp.* rows are defined by the comparator contract)."""
+    cds_only = tmp_path / "cds_only"
+    _assess(d0, cds_only, annotation=d0.cds_only_gtf)
+    defined = {m["metric_id"] for m in definitions.spec()["metrics"]}
+    for path in (bundle, cds_only):
+        emitted = set(_metrics(path)["metric_id"])
+        assert {m for m in emitted if not m.startswith("cmp.")} <= defined
+        written = json.loads((path / "metric_definitions.json").read_text())
+        assert written["definition_version"] == definitions.definition_version()

@@ -26,17 +26,32 @@ Per transcript (features/cds.tsv.gz):
                     transl_except position or a Selenocysteine feature)
                     | undocumented | not_assessable
     protein_length  complete codons from p0, terminal stop excluded
+    orf_eligible    false for immunoglobulin / T-cell receptor gene segments
+                    (IG_/TR_ C, D, J, V genes): they are coding by biotype class
+                    (biotype-classes/1, coding composition) but are not standalone
+                    ORFs, so they are not assessed for ORF completeness and are not
+                    stop-convention evidence (orf_ineligible_reason gene_segment);
+                    their start, stop and internal-stop observations are kept
 
-Stop-codon convention. Decidable transcripts: sequence and table available,
-p0 = 0, start codon of the table, in-frame length, no ambiguous base, not
-annotated 3' partial. Of these, the informative ones have a stop at one of the
+Start codons. Only ATG and the initiators NCBI lists for the table are valid
+starts (cds.orf_complete, stop-convention evidence). A near-cognate codon (one
+base from ATG, not listed) is a candidate reported for review, never treated as
+a valid initiation codon. fb_start_status keeps the feature branch's fixed-list
+classification for historical comparison only.
+
+Stop-codon convention. Decidable transcripts: ORF-eligible, sequence and table
+available, p0 = 0, start codon of the table, in-frame length, no ambiguous base,
+not annotated 3' partial. Of these, the informative ones have a stop at one of the
 two positions; the share with the stop inside the CDS and the share with the
 stop adjacent after it are taken over the informative transcripts (a model with
 no stop at either position is 3'-incomplete and says nothing about where the
 annotation places stops; it is counted and reported, not used as evidence). A
 share of at least ``threshold`` (default 0.95) verifies the convention;
-otherwise it is unresolved. A declared convention is recorded as declared, with the observed
-agreement. CDS coordinates are never adjusted.
+otherwise it is unresolved. The populations stay explicit: decidable,
+informative, uninformative (no stop at either position) and minority-convention
+transcripts (informative ones placing the stop the other way). A declared
+convention is recorded as declared, with the observed agreement. CDS
+coordinates are never adjusted.
 
 Legacy parity. events.compute_cds_metrics (historical translation validity) is
 evaluated on the same CDS string and kept as legacy_* columns. It reads codons
@@ -75,6 +90,11 @@ _ACGT = frozenset("ACGT")
 # origin/feature/annotation-qc-features): kept for comparison only, see fb_start_status.
 FB_NEAR_COGNATE_STARTS = frozenset({"CTG", "GTG", "TTG", "ACG"})
 _RANGE = re.compile(r"(\d+)\.\.(\d+)")
+# Coding by biotype class but not standalone ORFs (assembled by V(D)J recombination).
+GENE_SEGMENT_BIOTYPES = frozenset(
+    f"{locus}_{segment}_gene" for locus in ("IG", "TR") for segment in ("C", "D", "J", "V")
+)
+ORF_ELIGIBILITY = ("eligible", "gene_segment")
 
 
 def start_codons(table: int) -> frozenset:
@@ -137,6 +157,7 @@ class _Transcript:
     start_nf: bool
     documented: list  # zero-based genomic ranges
     exception: str
+    biotype: str = ""
 
 
 @dataclass
@@ -180,6 +201,7 @@ class CdsIntegrity:
                 start_nf=bool(row["tag_cds_start_nf"]),
                 documented=documented_positions(row["attr_transl_except"]) + secys_by_tx.get(tid, []),
                 exception=row["documented_exception"],
+                biotype=row["transcript_biotype"] or row["gene_biotype"],
             )
             self._by_seq.setdefault(item.seqid, []).append(item)
         self._visited: set[str] = set()
@@ -199,6 +221,9 @@ class CdsIntegrity:
             "seqid": item.seqid,
             "strand": item.strand,
             "transcript_class": item.tx_class,
+            "biotype": item.biotype,
+            "orf_eligible": item.biotype not in GENE_SEGMENT_BIOTYPES,
+            "orf_ineligible_reason": "" if item.biotype not in GENE_SEGMENT_BIOTYPES else "gene_segment",
             "cds_length": sum(e - s for s, e in item.segments),
             "cds_segments": len(item.segments),
             "first_phase": item.phase,
@@ -358,7 +383,7 @@ class CdsIntegrity:
             record["internal_stop"] = "documented" if documented else "undocumented"
         record["protein_length"] = n_codons - (1 if stop_in else 0)
         both_ends = record["start_class"] != "not_assessable" and record["terminal_stop"] != "not_assessable"
-        if both_ends:
+        if both_ends and record["orf_eligible"]:
             record["orf_complete"] = (
                 record["start_class"] in ("canonical_ATG", "alternative_initiator")
                 and record["terminal_stop"] in ("stop_in_cds", "stop_after_cds")
@@ -393,6 +418,7 @@ class CdsIntegrity:
         else:
             decidable = table[
                 table["assessable"]
+                & table["orf_eligible"].astype(bool)
                 & (table["p0"] == 0)
                 & table["start_class"].isin(["canonical_ATG", "alternative_initiator"])
                 & table["length_in_frame"].astype(bool)
@@ -406,9 +432,19 @@ class CdsIntegrity:
         n = counts["stop_in_cds"] + counts["stop_after_cds"]  # informative: a stop at one of the two positions
         share_in = counts["stop_in_cds"] / n if n else None
         share_after = counts["stop_after_cds"] / n if n else None
+        if self.declared_convention:
+            majority = "stop_in_cds" if self.declared_convention == "included" else "stop_after_cds"
+        else:
+            majority = "stop_in_cds" if counts["stop_in_cds"] >= counts["stop_after_cds"] else "stop_after_cds"
+        minority = "stop_after_cds" if majority == "stop_in_cds" else "stop_in_cds"
         evidence = {
             "decidable_transcripts": decidable_n,
             "informative_transcripts": n,
+            "uninformative_transcripts": counts["no_stop"],
+            "minority_convention": minority,
+            "minority_convention_transcripts": counts[minority],
+            "share_minority_of_informative": counts[minority] / n if n else None,
+            "not_orf_eligible_excluded": int((~table["orf_eligible"].astype(bool)).sum()) if len(table) else 0,
             **counts,
             "share_stop_in_cds": share_in,
             "share_stop_after_cds": share_after,
@@ -436,7 +472,8 @@ class CdsIntegrity:
         result = contract.ModuleResult(MODULE)
         convention = self.convention(table)
         if table.empty:
-            for metric in ("cds.start_codon", "cds.terminal_stop", "cds.internal_stop", "cds.genetic_code"):
+            for metric in ("cds.start_codon", "cds.terminal_stop", "cds.internal_stop", "cds.genetic_code",
+                           "cds.orf_eligibility"):
                 result.unavailable(metric, contract.NOT_APPLICABLE, "no_coding_transcripts", "transcripts")
             for metric in ("cds.length_multiple_of_three", "cds.ambiguous_bases", "cds.orf_complete"):
                 result.unavailable(metric, contract.NOT_APPLICABLE, "no_coding_transcripts", "fraction")
@@ -460,6 +497,9 @@ class CdsIntegrity:
         result.ratio("cds.ambiguous_bases", int((assessable["ambiguous_bases"] > 0).sum()), len(assessable))
         both = table[table["orf_complete"].notna()]
         result.ratio("cds.orf_complete", int(both["orf_complete"].astype(bool).sum()), len(both))
+        eligibility = table["orf_ineligible_reason"].replace("", "eligible").value_counts()
+        result.categories("cds.orf_eligibility", {k: int(eligibility.get(k, 0)) for k in ORF_ELIGIBILITY},
+                          unit="transcripts")
         codes = (table["genetic_code"].astype(str).replace("", "none") + ":" + table["genetic_code_source"])
         result.categories("cds.genetic_code", codes.value_counts().to_dict(), unit="transcripts")
 
@@ -480,7 +520,9 @@ class CdsIntegrity:
                 result.diagnostic(
                     "start_codon_not_in_table", "info", seqid=rec.seqid, strand=rec.strand,
                     gene_id=rec.gene_id, transcript_id=rec.transcript_id, feature="CDS",
-                    value=rec.start_codon, detail=f"{rec.start_class}; table {rec.genetic_code}",
+                    value=rec.start_codon,
+                    detail=f"{rec.start_class}; table {rec.genetic_code}"
+                    + ("" if rec.orf_eligible else "; gene segment, not assessed as an ORF"),
                 )
             if rec.terminal_stop == "no_stop":
                 result.diagnostic(
