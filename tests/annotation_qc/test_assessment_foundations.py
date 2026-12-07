@@ -160,6 +160,35 @@ def test_gff3_and_gtf_give_the_same_model(d0, models):
         assert sorted(map(tuple, got3.values.tolist())) == sorted(t.cds), t.tid
 
 
+def test_percent_encoded_gff3_biotypes_equal_plain_ones(d0, models, tmp_path):
+    """biotype=protein%5Fcoding is protein_coding (GFF3 percent-encoding); the comparator parser is unchanged."""
+    from ensembl.genes.annotation_qc.parsers.annotation import parse_gff3
+    from ensembl.genes.annotation_qc.parsers.annotation_normalise import normalise_gff3
+
+    encoded = {"protein_coding": "protein%5Fcoding", "processed_pseudogene": "processed%5Fpseudogene",
+               "lncRNA": "lnc%52NA"}
+    text = d0.gff3.read_text()
+    for plain, enc in encoded.items():
+        text = text.replace(f"biotype={plain}\n", f"biotype={enc}\n").replace(f"biotype={plain};", f"biotype={enc};")
+    assert "%5F" in text and "%52" in text
+    path = tmp_path / "encoded.gff3"
+    path.write_text(text)
+    plain_model, enc_model = models["gff3"], load_annotation(str(path))
+    for table, cols in (("genes", ["gene_id", "gene_biotype", "gene_class"]),
+                        ("transcripts", ["transcript_id", "transcript_biotype", "gene_biotype", "transcript_class"])):
+        a = getattr(plain_model, table)[cols].sort_values(cols[0]).reset_index(drop=True)
+        b = getattr(enc_model, table)[cols].sort_values(cols[0]).reset_index(drop=True)
+        pd.testing.assert_frame_equal(a, b)
+    n_encoded = sum(1 for line in text.splitlines()
+                    if ("\tgene\t" in line or "transcript_id=" in line.split("\t")[-1] and "Parent=gene:" in line)
+                    and "%" in line)
+    assert enc_model.parse_diagnostics["percent_decoded_biotypes"] == n_encoded > 0
+    assert plain_model.parse_diagnostics["percent_decoded_biotypes"] == 0
+    # The shared comparator parser still returns the value as written.
+    raw_biotypes = set(normalise_gff3(pd.DataFrame(parse_gff3(str(path))))["transcript_biotype"])
+    assert "protein%5Fcoding" in raw_biotypes and "protein_coding" not in raw_biotypes
+
+
 def test_model_keeps_phase_tags_exceptions_and_extras(d0, models):
     gff3, gtf = models["gff3"], models["gtf"]
     tx = gff3.transcripts.set_index("transcript_id")

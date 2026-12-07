@@ -17,7 +17,10 @@ this module adds it back from the same PyRanges table (no second parser):
     partial markers        tags cds_start_NF, cds_end_NF, mRNA_start_NF,
                            mRNA_end_NF; attributes partial, start_range, end_range
     biotypes               original gene/transcript biotype kept beside the
-                           normalised class (definitions.class_of)
+                           normalised class (definitions.class_of); GFF3 values
+                           percent-decoded here (the comparator parser keeps
+                           them as written), counted in
+                           parse_diagnostics["percent_decoded_biotypes"]
 
 Coordinates stay zero-based half-open internally (Start = GFF start - 1); output
 tables convert to one-based inclusive. Nothing is repaired: records that cannot
@@ -130,6 +133,8 @@ def load_annotation(
     transcripts = norm[norm["Feature"] == "transcript"].copy()
     exons = norm[norm["Feature"] == "exon"].copy()
     cds = norm[norm["Feature"] == "CDS"].copy()
+    if fmt == "gff3":
+        diagnostics["percent_decoded_biotypes"] = _decode_biotypes(genes, transcripts, exons, cds)
 
     # CDS phase from the same record (record_index is the row of the PyRanges table).
     frame = raw["Frame"] if "Frame" in raw.columns else pd.Series(".", index=raw.index)
@@ -148,6 +153,32 @@ def load_annotation(
     if seqname_map:
         model = _apply_seqname_map(model, seqname_map)
     return model
+
+
+def _decode_biotypes(*frames: pd.DataFrame) -> int:
+    """
+    Percent-decode GFF3 biotype values in place (frames: genes, transcripts, then
+    their children); returns the number of gene and transcript records whose own
+    biotype changed.
+
+    GFF3 column-9 values are percent-encoded (biotype=protein%5Fcoding means
+    protein_coding). The shared comparator parser keeps them as written, and the
+    comparator is left unchanged; the assessment decodes them here, as it does for
+    the exception attributes, so encoded and plain spellings get the same class.
+    """
+    changed = 0
+    for i, frame in enumerate(frames):
+        for column in ("gene_biotype", "transcript_biotype"):
+            if column not in frame.columns:
+                continue
+            values = frame[column].astype(str)
+            encoded = values.str.contains("%", regex=False)
+            if encoded.any():
+                decoded = values[encoded].map(unquote)
+                if (i, column) in ((0, "gene_biotype"), (1, "transcript_biotype")):  # own values only
+                    changed += int((decoded != values[encoded]).sum())
+                frame.loc[encoded, column] = decoded
+    return changed
 
 
 def _transcript_attributes(raw, transcripts, exons, cds, fmt) -> pd.DataFrame:
