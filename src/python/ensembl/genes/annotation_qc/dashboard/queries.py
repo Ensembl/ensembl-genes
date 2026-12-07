@@ -482,6 +482,22 @@ def stop_audit(con, p: dict, csv=False) -> dict:
     return {"total": total, "offset": offset, "rows": rows, "counts": counts}
 
 
+# Prediction-table TSV download. 2.0 (v1.0.1 wording) names each measure
+# (cds_structural_class, exon_class_utr_inclusive, cds_coordinate_exact_best_pair,
+# one_to_one_exact_cds_partner) and adds cds_structural_class_note and cds_shared_bases;
+# 1.0 is the earlier download, column for column, for consumers that read it by name or
+# position (tsv_schema=1.0). Values are identical in both.
+PREDICTIONS_TSV_SCHEMA = "2.0"
+PREDICTIONS_TSV_LEGACY_COLUMNS = (
+    "gene_id", "original_gene_id", "chrom", "start", "end", "strand", "classification",
+    "classification_cds", "cds_exact", "cds_overlap", "cds_matched_id", "best_cds_ref_tx",
+    "best_cds_query_tx", "novel_category", "counterpart_count", "counterpart_ids",
+    "strand_mismatch_basis", "one_to_one_partner", "evaluated_transcript_count", "has_cds",
+    "scope_ids",
+)  # fmt: skip
+PREDICTIONS_TSV_SCHEMAS = ("1.0", "2.0")
+
+
 def query_genes(con, p: dict, csv=False) -> dict:
     """Prediction table for one run and policy (Novel context, merges, strand mismatch)."""
     ref, policy, run = p["reference"], p["policy"], p.get("run")
@@ -524,6 +540,21 @@ def query_genes(con, p: dict, csv=False) -> dict:
     limit = CSV_LIMIT if csv else min(_int(p.get("limit"), "limit", 100), PAGE_LIMIT)
     offset = 0 if csv else _int(p.get("offset"), "offset", 0)
 
+    schema = p.get("tsv_schema") or PREDICTIONS_TSV_SCHEMA
+    if schema not in PREDICTIONS_TSV_SCHEMAS:
+        raise QueryError(f"tsv_schema must be one of {', '.join(PREDICTIONS_TSV_SCHEMAS)}")
+    if csv and schema == "1.0":
+        # Legacy download (before v1.0.1): the comparator's column names, in the old order.
+        rows = [
+            dict(r)
+            for r in con.execute(
+                f"SELECT {', '.join('o.' + c for c in PREDICTIONS_TSV_LEGACY_COLUMNS)} {base} "
+                f"ORDER BY {CHROM_ORDER.format(c='o.chrom')}, o.start LIMIT ? OFFSET ?",
+                [*args, limit, offset],
+            )
+        ]
+        return {"total": total, "offset": offset, "rows": rows, "tsv_schema": schema}
+
     # The download names each measure; the JSON keeps the comparator's column names.
     # Class values stay the comparator's: the note only flags what cds_shared_bases already says.
     def column(name: str, download_name: str) -> str:
@@ -549,7 +580,7 @@ def query_genes(con, p: dict, csv=False) -> dict:
             [*args, limit, offset],
         )
     ]
-    return {"total": total, "offset": offset, "rows": rows}
+    return {"total": total, "offset": offset, "rows": rows, "tsv_schema": schema if csv else None}
 
 
 def _tx_status(con, source: str, policy: str, ids: list[str]) -> dict:

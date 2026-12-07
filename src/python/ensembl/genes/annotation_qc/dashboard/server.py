@@ -14,7 +14,8 @@ Endpoints (all GET):
     /api/meta?exp=                           configuration, policies, runs, validation, metric dictionary
     /api/overview?exp=&reference=[&format=csv&policy=&scope=]   stored metric rows (TSV: verbatim)
     /api/genes?exp=&reference=&policy=&...   reference-gene table (+format=csv)
-    /api/predictions?exp=&reference=&policy=&run=&...   prediction table (+format=csv)
+    /api/predictions?exp=&reference=&policy=&run=&...   prediction table (+format=csv;
+                                              tsv_schema=1.0 for the pre-v1.0.1 columns)
     /api/pairs?exp=&reference=&policy=&run=[&format=csv]   comparator one-to-one exact-CDS pairs
     /api/stop_audit?exp=&run=[&status=&reason=&format=csv]  stop-codon audit (harmonised runs)
     /api/splice?exp=&reference=&policy=&scope=[&format=csv&table=sites|lengths]
@@ -172,6 +173,7 @@ def make_handler(datasets: Datasets):
             body: bytes,
             content_type: str,
             filename: str | None = None,
+            headers: dict | None = None,
         ):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
@@ -181,6 +183,8 @@ def make_handler(datasets: Datasets):
                 self.send_header(
                     "Content-Disposition", f'attachment; filename="{filename}"'
                 )
+            for key, value in (headers or {}).items():
+                self.send_header(key, value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -284,6 +288,7 @@ def make_handler(datasets: Datasets):
                             _csv(data["rows"]).encode(),
                             "text/tab-separated-values",
                             f"{exp}_{p['run']}_{p['policy']}_predictions.tsv",
+                            {"X-Annotation-QC-TSV-Schema": f"predictions/{data['tsv_schema']}"},
                         )
                     return self._json(data)
                 if url.path == "/api/pairs":

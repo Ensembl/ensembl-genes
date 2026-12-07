@@ -16,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -362,3 +363,33 @@ def test_read_time_text_never_touches_stored_values(dataset, older_dataset):
     finally:
         con.close()
     assert sqlite3.connect(older_dataset).execute("SELECT value FROM meta WHERE key='metric_dictionary'").fetchone() == before
+
+
+def test_tsv_export_keeps_a_legacy_schema(dataset):
+    """tsv_schema=1.0 gives the pre-v1.0.1 download column for column; values are the same."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Datasets({"labels": dataset})))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}/api/predictions?reference=ref&policy=B&run=run&format=csv"
+    try:
+        current = urllib.request.urlopen(base)
+        legacy = urllib.request.urlopen(base + "&tsv_schema=1.0")
+        current_text, legacy_text = current.read().decode(), legacy.read().decode()
+        assert current.headers["X-Annotation-QC-TSV-Schema"] == "predictions/2.0"
+        assert legacy.headers["X-Annotation-QC-TSV-Schema"] == "predictions/1.0"
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(base + "&tsv_schema=3.0")
+    finally:
+        server.shutdown()
+    old = list(csv.DictReader(io.StringIO(legacy_text), delimiter="\t"))
+    new = {r["gene_id"]: r for r in csv.DictReader(io.StringIO(current_text), delimiter="\t")}
+    assert list(old[0]) == list(queries.PREDICTIONS_TSV_LEGACY_COLUMNS)
+    renamed = {
+        "classification": "exon_class_utr_inclusive",
+        "classification_cds": "cds_structural_class",
+        "cds_exact": "cds_coordinate_exact_best_pair",
+        "one_to_one_partner": "one_to_one_exact_cds_partner",
+    }
+    assert len(old) == len(new)
+    for row in old:
+        for column, value in row.items():
+            assert new[row["gene_id"]][renamed.get(column, column)] == value, (row["gene_id"], column)

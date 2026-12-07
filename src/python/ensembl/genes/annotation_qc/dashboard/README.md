@@ -263,6 +263,10 @@ comparator definition version and implementation identity.
   `cds_coordinate_exact_best_pair` and `one_to_one_exact_cds_partner`. Class values are the
   comparator's; the note is `no_shared_cds` for a `Partial_Match` with `cds_shared_bases` = 0
   and empty otherwise. The API filters are `classification_cds` and `classification`.
+  This is TSV schema `predictions/2.0` (response header `X-Annotation-QC-TSV-Schema`).
+  Consumers of the earlier download add `tsv_schema=1.0` to get it column for column
+  (`classification`, `classification_cds`, `cds_exact`, `one_to_one_partner`, in the old
+  order, without the note and `cds_shared_bases`); the values are identical.
 - **Provenance & validation**: registry builds and evidence, per-result implementation
   identity and output-checksum check, manifest provenance (prediction id, predictor, run
   label, original source path), input audits (processing scope), import report with
