@@ -181,3 +181,11 @@ print(json.dumps(files))
     # docstring-only package __init__ files are left out of closures by design (identity._has_code)
     undeclared = {f for f in loaded - declared if identity._has_code(f, PACKAGE)}
     assert not undeclared, undeclared
+
+
+def test_missing_reference_is_reported_in_every_scope(d0, tmp_path):
+    out = _assess(d0, tmp_path / "scoped", "--no-report", "--analysis-scope", "core=chr1,chr2")
+    ref = _metrics(out)
+    ref = ref[ref["module"] == "reference"]
+    assert ref.groupby("scope").size().to_dict() == {"all": 66, "core": 66}
+    assert set(ref["status"]) == {contract.NOT_AVAILABLE} and ref["value"].isna().all()

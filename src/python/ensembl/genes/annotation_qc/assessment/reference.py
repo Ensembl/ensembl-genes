@@ -56,10 +56,14 @@ def command(
     return argv + list(extra)
 
 
-def not_available(reason: str = MISSING, status: str = contract.NOT_AVAILABLE) -> contract.ModuleResult:
+def not_available(
+    reason: str = MISSING, status: str = contract.NOT_AVAILABLE, scopes=("all",)
+) -> contract.ModuleResult:
+    """Every comparator metric, in every scope, with ``status`` and ``reason`` (no value)."""
     result = contract.ModuleResult(MODULE, status=status, reason=reason)
-    for mid, definition in sorted(comparator_contract.metric_definitions().items()):
-        result.unavailable(f"cmp.{mid}", status, reason, definition["unit"] or "")
+    for scope in scopes:
+        for mid, definition in sorted(comparator_contract.metric_definitions().items()):
+            result.unavailable(f"cmp.{mid}", status, reason, definition["unit"] or "", scope=scope)
     return result
 
 
@@ -82,7 +86,7 @@ def run(
     shown = [a if not os.path.isabs(a) else os.path.basename(a) for a in argv[1:]]
     if proc.returncode != 0:
         tail = (proc.stderr.strip().splitlines() or ["no message"])[-1][:300]
-        result = not_available(f"comparator_failed:{tail}", contract.FAILED)
+        result = not_available(f"comparator_failed:{tail}", contract.FAILED, ["all", *(scopes or {})])
         result.summary = {"command": shown, "returncode": proc.returncode}
         return result
 

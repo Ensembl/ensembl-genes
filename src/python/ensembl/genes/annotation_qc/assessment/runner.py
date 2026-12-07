@@ -282,7 +282,7 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             options.genome, options.seqname_map, options.analysis_scopes, options.comparator_args,
         )
     else:
-        ref_result = reference.not_available()
+        ref_result = reference.not_available(scopes=["all", *options.analysis_scopes])
     timings["reference"] = time.monotonic() - t
     for scope_results in results.values():
         _complete(scope_results)
