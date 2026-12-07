@@ -1,0 +1,78 @@
+{
+ "class_map_version": "biotype-classes/1",
+ "description": "Normalised class of an original biotype. The original biotype is always kept beside the class. Classes follow the Ensembl biotype groups (coding, pseudogene, long non-coding, small non-coding, misc non-coding). Rules are applied in order: exact lists first, then the 'pseudogene' substring rule, then the structural fallback for records without a biotype.",
+ "classes": {
+  "coding": [
+   "protein_coding",
+   "protein_coding_LoF",
+   "IG_C_gene",
+   "IG_D_gene",
+   "IG_J_gene",
+   "IG_V_gene",
+   "TR_C_gene",
+   "TR_D_gene",
+   "TR_J_gene",
+   "TR_V_gene",
+   "nonsense_mediated_decay",
+   "non_stop_decay",
+   "polymorphic_pseudogene",
+   "mRNA"
+  ],
+  "long_noncoding": [
+   "lncRNA",
+   "lincRNA",
+   "lnc_RNA",
+   "antisense",
+   "antisense_RNA",
+   "sense_intronic",
+   "sense_overlapping",
+   "processed_transcript",
+   "retained_intron",
+   "macro_lncRNA",
+   "bidirectional_promoter_lncRNA",
+   "3prime_overlapping_ncRNA"
+  ],
+  "small_noncoding": [
+   "miRNA",
+   "pre_miRNA",
+   "rRNA",
+   "snRNA",
+   "snoRNA",
+   "scaRNA",
+   "sRNA",
+   "tRNA",
+   "Mt_tRNA",
+   "Mt_rRNA",
+   "ribozyme",
+   "scRNA",
+   "vault_RNA",
+   "Y_RNA",
+   "SRP_RNA",
+   "RNase_P_RNA",
+   "RNase_MRP_RNA",
+   "telomerase_RNA",
+   "piRNA",
+   "siRNA"
+  ],
+  "misc_noncoding": [
+   "misc_RNA",
+   "ncRNA",
+   "TEC",
+   "known_ncrna",
+   "other"
+  ],
+  "pseudogene": []
+ },
+ "pseudogene_substring": "pseudogene",
+ "pseudogene_exceptions": [
+  "polymorphic_pseudogene"
+ ],
+ "fallback": {
+  "with_cds": "coding",
+  "with_cds_source": "inferred_from_cds",
+  "without_cds": "unclassified",
+  "without_cds_source": "no_biotype"
+ },
+ "unlisted_biotype_class": "misc_noncoding",
+ "notes": "Differences from earlier implementations (METRIC_DEFINITION_CONFLICTS.md C2): ensembl_gff_metrics.py and the feature branch class IG/TR gene segments as misc non-coding unless they carry CDS, put ncRNA in small non-coding (feature branch) or misc (GFFM), and do not separate polymorphic_pseudogene. Here those choices are explicit and versioned; counts per original biotype are reported as well."
+}
