@@ -90,7 +90,11 @@
   }
   function one(metricId, stratum, statistic) {
     const found = select(metricId, { stratum: stratum || "all", statistic: statistic });
-    return found.length ? found[0] : null;
+    if (found.length) return found[0];
+    // A metric without a value (not_applicable, not_available, ...) is written with statistic "value":
+    // show its status and reason rather than "not reported".
+    const missing = select(metricId, { stratum: stratum || "all" }).filter((r) => r.status !== "ok");
+    return missing.length ? missing[0] : null;
   }
   function name(metricId) {
     const d = DEFS[metricId];
