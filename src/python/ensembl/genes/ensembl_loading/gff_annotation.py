@@ -653,23 +653,32 @@ def parse_converted_gff3(
                     ),
                     source_config,
                 )
-                gene_parents = parent_ids(
-                    required_attribute(
-                        attributes,
-                        source_config.parent_gene_attribute,
-                        feature_type,
-                        line_number,
-                        gff_path,
-                    ),
-                    source_config,
-                )
-                if len(gene_parents) != 1:
-                    raise ValueError(
-                        f"{gff_path}:{line_number}: transcript {transcript_id} "
-                        "has multiple gene parents; this core model supports "
-                        "one gene per transcript"
+
+                parent_value = attributes.get(source_config.parent_gene_attribute)
+
+                if feature_type == "tRNA" and not parent_value:
+                    # Some RefSeq tRNAs have no explicit parent gene.
+                    # Reconciliation will create the corresponding GeneRecord.
+                    gene_id = f"synthetic_gene_{transcript_id}"
+                else:
+                    gene_parents = parent_ids(
+                        required_attribute(
+                            attributes,
+                            source_config.parent_gene_attribute,
+                            feature_type,
+                            line_number,
+                            gff_path,
+                        ),
+                        source_config,
                     )
-                gene_id = gene_parents[0]
+                    if len(gene_parents) != 1:
+                        raise ValueError(
+                            f"{gff_path}:{line_number}: transcript {transcript_id} "
+                            "has multiple gene parents; this core model supports "
+                            "one gene per transcript"
+                        )
+                    gene_id = gene_parents[0]
+
                 stable_id = (
                     first_existing_attribute(
                         attributes,
