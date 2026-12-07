@@ -51,7 +51,7 @@ paths).
 | `unit` | `bp`, `genes`, `transcripts`, `issues`, `fraction` ... |
 | `status` | see below |
 | `reason` | why a status is not `ok` (`missing_input:reference`, `empty_population`, `no_gaps_in_annotation`, `comparator_failed:...`) |
-| `definition_version` | `2026-12.1` for M1 metrics; the comparator's `2026-10.1` for `cmp.*` |
+| `definition_version` | `2026-12.2` for M1 metrics (`2026-12.1` before the Milestone 1 closure, see below); the comparator's `2026-10.1` for `cmp.*` |
 | `implementation` | `<component>@<first 16 hex of its scheme-3 fingerprint>` |
 
 ### Statuses
@@ -91,8 +91,8 @@ are `val.issue_counts` and `validation.json:issue_counts`.
 | `composition.genes`, `composition.transcripts` | gene / transcript: class, class source, counts, lengths |
 | `validity.cds_phase` | CDS segment: annotated phase, expected phase, phase state |
 | `validity.transcript_issues` | transcript with at least one issue: issue codes |
-| `cds_integrity.cds` | coding transcript: frame source, start codon and class, terminal stop, internal stops, ambiguous bases, protein length, legacy (`events.py`) columns and the feature branch's start classification (`fb_start_status`) |
-| `gaps.gaps` | transcript exon gap or CDS gap: category, length, frame relation, donor/acceptor, motif, excised sequence (up to `excised_sequence_max_bp`) |
+| `cds_integrity.cds` | coding transcript: biotype, ORF eligibility (`orf_eligible`, `orf_ineligible_reason` = `gene_segment` for IG/TR C, D, J, V genes), frame source, start codon and class, terminal stop, internal stops, ambiguous bases, protein length, `orf_complete` (empty when not ORF-eligible or not assessable at both ends), legacy (`events.py`) columns and the feature branch's start classification (`fb_start_status`, historical comparison only) |
+| `gaps.gaps` | transcript exon gap or CDS gap: category, length, frame relation, donor/acceptor, motif, excised sequence (up to `excised_sequence_max_bp`), `excised_is_stop` for every 3 bp CDS-separating gap at a codon boundary (annotated coding introns included since 2026-12.2) |
 
 ## metric_definitions.json (`metric_definitions/1.0`)
 
@@ -116,7 +116,9 @@ annotation sequences missing from the FASTA), `seqname_map_applied`,
 `genetic_code_policy` (default table and per-sequence overrides),
 `stop_codon_convention` (`value` included / excluded / mixed / unknown,
 `status` verified / declared / unresolved, `evidence` with decidable,
-informative and no-stop counts and the threshold), `conventions`,
+informative, uninformative (no stop at either position) and minority-convention
+counts and shares, the gene segments excluded as not ORF-eligible, and the
+threshold), `conventions`,
 `limitations` (for example `cds_only_representation`), `parse_diagnostics`,
 `cds_not_assessable` (reasons), `issue_counts`, `severity_counts`,
 `analysis_scopes`.
@@ -161,6 +163,34 @@ not registered but every listed file equals this checkout, `unverified`
 otherwise. Unknown builds are never verified automatically; registration is a
 deliberate commit with evidence. Historical manifests keep their schemes (1 and
 2) and are never rewritten.
+
+## Definition 2026-12.2 (Milestone 1 closure)
+
+Decisions Q1–Q4 are recorded in `metric_spec.json` (`decisions`, `conventions`):
+
+| decision | effect on definitions |
+|---|---|
+| Q1 near-cognate starts (table-aware) | a near-cognate codon is a candidate, never a valid start; `fb_start_status` kept for historical comparison |
+| Q2 stop convention, threshold 0.95 | populations explicit in `validation.json`; new `val.stop_codon_convention_minority` |
+| Q3 `cds_gap_spanning_intron` | retained; named in the `gap.category` definition |
+| Q4 biotype-classes/1 | unchanged classes; IG/TR gene segments are coding composition but not ORF-eligible: `cds.orf_complete` and the stop-convention evidence exclude them; new `cds.orf_eligibility` |
+
+Gap observations: corrections that an annotation encodes as introns between
+exon records (no attribute marks them) stay `annotated_intron`; the new
+`spl.coding_intron_excised_stop_codons`, `excised_is_stop` on coding introns and
+the info diagnostic `coding_intron_without_splice_motif` tell them apart from
+plausible splice introns. `gap.excised_stop_codons` is unchanged.
+
+GFF3 biotypes are percent-decoded by the assessment model
+(`parse_diagnostics.percent_decoded_biotypes`); the comparator parser is unchanged.
+
+## Report truncation
+
+`report.html` embeds at most 2,000 diagnostics per module (most severe first, then
+file order) and 500 example rows; gap examples are the first 25 of each
+category. Whenever a table is cut, the page shows a notice with the rows
+embedded, the total, the selection rule, per-code embedded/total counts for
+diagnostics and the bundle file holding every row.
 
 ## TSV compatibility
 

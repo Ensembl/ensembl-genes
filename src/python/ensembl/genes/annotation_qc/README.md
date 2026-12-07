@@ -31,8 +31,8 @@ annotation-qc report --results qc/my_run --output qc/my_run/report.html
 | G01 assembly | length, sequence and contig counts, N50, GC, N and soft-masked fractions |
 | G02 composition | genes and transcripts by biotype class; exons, CDS segments and introns (transcript-level and unique); length distributions; UTR presence and lengths; representative CDS length (named policy) |
 | G03 validity | sequence names and bounds, hierarchy, strands, exon/CDS overlaps, CDS outside exons, phase consistency, partial models, stop-codon convention (verified from sequence) |
-| G04 CDS integrity | start codon class (table-aware), terminal stop, internal stops (documented exceptions kept apart), frame, ambiguous bases, complete ORFs, protein length |
-| G06 gaps | every exon gap and CDS gap classified (annotated intron, suspected or documented sequence correction, CDS gap spanning an intron, unresolved); motifs; short-gap counts at several thresholds (no universal threshold) |
+| G04 CDS integrity | start codon class (table-aware; near-cognate = candidate only), terminal stop, internal stops (documented exceptions kept apart), frame, ambiguous bases, ORF eligibility (IG/TR gene segments are coding but not ORF-assessed), complete ORFs, protein length |
+| G06 gaps | every exon gap and CDS gap classified by structure (annotated intron, suspected or documented sequence correction, CDS gap spanning an intron, unresolved); motifs; excised stop codons (non-intron gaps and coding introns); coding introns without a splice motif listed as diagnostics; short-gap counts at several thresholds (no universal threshold) |
 | G07 reference agreement | the comparator's metrics; `not_available` (`missing_input:reference`) without `--reference` |
 
 Main options: `--annotation-format`, `--seqname-map` (annotation → FASTA names),
