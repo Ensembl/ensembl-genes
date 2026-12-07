@@ -15,7 +15,7 @@ const OUTCOME = {
   terminal_diff: ["ends ≠", "same CDS intron chain; start/stop differs"],
   diff_chain: ["splice ≠", "≥ 0.8 reciprocal CDS overlap, different CDS intron chain"],
   partial_lt08: ["< 0.8", "shares CDS, < 0.8 reciprocal overlap"],
-  span_only: ["span", "same-strand gene-span partner without CDS overlap"],
+  span_only: ["span", "Same-strand span contact only; no shared CDS; not recovered as a CDS locus"],
   strand_mismatch: ["strand", "opposite-strand overlap only"],
   missed: ["missed", "no partner"],
 };
@@ -28,8 +28,8 @@ const HEADLINE = [
 const STRUCTURE = [
   { id: "cds_intron_chain_best_pair", label: "CDS intron chain identical", sub: "best pair · % of multi-segment R" },
   { id: "cds_intron_chain_any_pair", label: "CDS intron chain identical", sub: "any pair · % of multi-segment R" },
-  { id: "ref_unique_cds_introns_recovered", label: "Reference CDS introns recovered", sub: "unique introns" },
-  { id: "query_unique_cds_introns_supported", label: "Predicted CDS introns supported", sub: "unique introns" },
+  { id: "ref_unique_cds_introns_recovered", label: "Reference CDS introns recovered in predictions", sub: "unique introns" },
+  { id: "query_unique_cds_introns_supported", label: "Predicted CDS introns supported by the reference annotation", sub: "unique introns · not RNA-seq support" },
   { id: "split_reference_genes", label: "Reference genes split", sub: "% of R" },
   { id: "merge_query_genes", label: "Predictions merging genes", sub: "% of Q" },
 ];
@@ -156,6 +156,13 @@ function swatch(r) { const st = roleStyle(r); return `<svg class="mark" width="1
 function roleTag(r) { const st = ROLE_STYLE[r.display_role]; return st ? `<span class="tag role role-${esc(r.display_role)}">${esc(st.tag)}</span>` : ""; }
 function isSupp(r) { return r.role === "supplementary" || !!r.companion_of; }
 function harmonised(r) { return r.variant === "stop_harmonised"; }
+// The comparator's two gene classes, named so neither reads as the other: classification_cds compares CDS only,
+// classification compares full exons. Partial_Match with 0 shared CDS bases is a span partner without coding overlap.
+const CDS_CLASS_LABEL = "CDS structural class", EXON_CLASS_LABEL = "Exon class (UTR-inclusive)";
+const CDS_CLASS_TIP = "Comparator class of the best CDS pair (classification_cds). Exact_Match: identical CDS intron chain and ≥ 0.8 reciprocal CDS overlap; start and stop may differ, so it does not mean identical CDS coordinates. Structural_Mismatch: ≥ 0.8 overlap, different chain. Partial_Match: < 0.8 overlap; “no shared CDS” marks span contact only.\nStricter measures: CDS coordinate-exact needs every CDS interval identical in the best pair, start and stop included. A 1:1 exact pair needs an identical CDS and uses each gene at most once; only these pairs count towards one-to-one exact CDS TP, recall, precision and F1.";
+const EXON_CLASS_TIP = "Comparator class of the best exon pair (classification), UTRs included. A prediction with an exact CDS can be Partial_Match here because the reference has UTRs; for a CDS-only predictor that is not a coding prediction error.";
+function cdsClassText(o) { return (o.classification_cds || "—") + (o.classification_cds === "Partial_Match" && o.cds_shared_bases === 0 ? " (no shared CDS)" : ""); }
+function classLines(o) { return `${CDS_CLASS_LABEL}: ${cdsClassText(o)}\n${EXON_CLASS_LABEL}: ${o.classification || "—"}`; }
 
 // Order: runs with a display role (focus, then primary comparator), pinned runs, preferred tools (configured
 // order), then the other primary runs by descending display.order_metric (default one-to-one exact-CDS recall)
@@ -348,7 +355,7 @@ function renderHeadline() {
   $("#summaryCounts").innerHTML = `<div class="xscroll"><table class="grid compact"><tr><th rowspan="2">Prediction run</th><th colspan="${tpCols.length}" class="num">One-to-one exact CDS matching</th><th colspan="${pgCols.length}" class="num">Per-gene counts (best CDS pair or graph; not one-to-one)</th></tr>
     <tr>${tpCols.map(([, l]) => `<th class="num">${esc(l)}</th>`).join("")}${pgCols.map(([id, l]) => `<th class="num"><span class="info" tabindex="0" data-tip="${esc(S.dict[id]?.definition || "")}">${esc(l)}</span></th>`).join("")}</tr>
     ${runs.map((r) => `<tr class="${isSupp(r) ? "supp" : ""}">${runCell(r)}${tpCols.map(([id]) => countCell(r, id)).join("")}${pgCols.map(([id]) => countCell(r, id)).join("")}</tr>`).join("")}</table></div>
-    <p class="muted small">Recall = TP / R; precision = TP / Q; F1 = 2TP / (R + Q). The per-gene coordinate-exact counts use each gene's best CDS pair among gene-span partners and can exceed TP when one gene has exact partners in several genes. ${S.scope === ALL ? "" : `Scope “${esc(scopeInfo().label)}”: the comparator's own rows for this scope (pairing, matching and introns never cross sequences).`}</p>`;
+    <p class="muted small">Recall = TP / R; precision = TP / Q; F1 = 2TP / (R + Q). The per-gene coordinate-exact counts use each gene's best CDS pair among its same-strand candidates (overlapping pairing spans) and can exceed TP when one gene has exact partners in several genes. ${S.scope === ALL ? "" : `Scope “${esc(scopeInfo().label)}”: the comparator's own rows for this scope (pairing, matching and introns never cross sequences).`}</p>`;
   const p = policyInfo();
   $("#policyExplain").textContent = p.reference_transcript_selection === "all"
     ? `Policy ${p.id}: a reference gene counts when any of its eligible isoforms is reproduced (any-isoform recovery).`
@@ -495,12 +502,12 @@ function drawPositionChart(data, runs) {
   let max = 0;
   for (const r of runs) for (const k of ["donor", "acceptor"]) for (const b of rows(r.run_id, k)) { const v = rate(b.assessed - b.supported, b.assessed); if (v !== null) max = Math.max(max, v); }
   const yMax = niceMax(max);
-  const panel = (kind) => lineChart({ width: half, height: 250, labels, yMax, label: `unsupported ${kind} sites by position`, yTitle: "unsupported (% of assessed)",
+  const panel = (kind) => lineChart({ width: half, height: 250, labels, yMax, label: `reference ${kind} sites not reproduced by predictions, by position`, yTitle: "not reproduced (% of assessed)",
     xTitle: `${kind} sites · ${S.posCoord === "coding" ? "position in the spliced coding sequence (CDS bases only)" : "position on the genomic CDS span (introns included)"}`, edgeLabels: (i) => (i / 10).toFixed(1),
     series: runs.map((r) => ({ color: r.color, dash: isSupp(r), style: roleStyle(r), points: rows(r.run_id, kind).map((b) => ({ v: rate(b.assessed - b.supported, b.assessed),
-      tip: `${runName(r)} · ${kind} sites, position ${labels[b.bin]}\nunsupported ${fmtInt(b.assessed - b.supported)} of ${fmtInt(b.assessed)} assessed\n${fmtInt(b.missing_locus)} further sites in genes whose locus was not recovered (excluded)` })) })) });
+      tip: `${runName(r)} · ${kind} sites, position ${labels[b.bin]}\nnot reproduced by a prediction: ${fmtInt(b.assessed - b.supported)} of ${fmtInt(b.assessed)} assessed\n${fmtInt(b.missing_locus)} further sites in genes whose locus was not recovered (excluded)` })) })) });
   el.innerHTML = legendHtml(runs) + `<div class="panels">${panel("donor")}${panel("acceptor")}</div>`;
-  $("#positionNote").innerHTML = `${S.posCoord === "coding" ? "<b>Coding sequence</b>: CDS bases upstream of the junction ÷ CDS length, in the direction of transcription (introns excluded; a donor and its acceptor share one position)." : "<b>Genomic CDS</b>: genomic bases from the coding start to the junction ÷ genomic span from coding start to coding end, in the direction of transcription (introns included, so long introns move later sites towards 1)."} 0 = coding start, 1 = coding end; both are computed by the comparator for one reference transcript per gene. A reference donor (acceptor) is <b>unsupported</b> when no evaluated predicted transcript on the same sequence and strand has a CDS intron with that coordinate (comparator support rule). Rates exclude sites of genes whose locus was not recovered (missing-locus sites, counted in the table). Empty bins are not drawn. ${S.posMin ? `Introns shorter than ${S.posMin} bp are left out.` : ""}`;
+  $("#positionNote").innerHTML = `${S.posCoord === "coding" ? "<b>Coding sequence</b>: CDS bases upstream of the junction ÷ CDS length, in the direction of transcription (introns excluded; a donor and its acceptor share one position)." : "<b>Genomic CDS</b>: genomic bases from the coding start to the junction ÷ genomic span from coding start to coding end, in the direction of transcription (introns included, so long introns move later sites towards 1)."} 0 = coding start, 1 = coding end; both are computed by the comparator for one reference transcript per gene. A reference donor (acceptor) is <b>not reproduced</b> when no evaluated predicted transcript on the same sequence and strand has a CDS intron with that coordinate (the comparator's <span class="mono">supported</span> column). This is agreement between predictions and the reference, not independent transcriptomic support. Rates exclude sites of genes whose locus was not recovered (missing-locus sites, counted in the table). Empty bins are not drawn. ${S.posMin ? `Introns shorter than ${S.posMin} bp are left out.` : ""}`;
   const head = `<tr><th>Prediction run</th><th>site</th>${labels.map((l) => `<th class="num">${l}</th>`).join("")}<th class="num">missing-locus sites</th></tr>`;
   const body = runs.flatMap((r) => ["donor", "acceptor"].map((k) => { const b = rows(r.run_id, k);
     return `<tr><td>${esc(runName(r))}</td><td>${k}</td>${b.map((x) => x.assessed ? `<td class="num">${fmtPct((x.assessed - x.supported) / x.assessed)}<div class="cell-sub">${fmtInt(x.assessed - x.supported)} / ${fmtInt(x.assessed)}</div></td>` : '<td class="num"><span class="na">not available</span><div class="cell-sub">0 assessed</div></td>').join("")}
@@ -513,7 +520,7 @@ function drawLengthChart(data, runs) {
   const rows = (run) => data.lengths.filter((x) => x.run_id === run).sort((a, b) => a.bin - b.bin);
   const first = rows(runs[0].run_id);
   const refTotals = first.map((b) => b.eligible + b.missing_locus);
-  const m = S.lenMeasure, word = { exact: "complete introns recovered", donor: "donor sites supported", acceptor: "acceptor sites supported" }[m];
+  const m = S.lenMeasure, word = { exact: "complete reference introns recovered in predictions", donor: "reference donor sites reproduced in predictions", acceptor: "reference acceptor sites reproduced in predictions" }[m];
   el.innerHTML = legendHtml(runs) + lineChart({ width: W, height: 290, labels: first.map((b) => LEN_SHORT[b.bin] || b.label), yMax: 1, label: word, yTitle: `${word} (% of eligible)`,
     xTitle: "reference CDS intron length (bp, fixed bins)", footer: refTotals.map((n) => `n=${fmtInt(n)}`),
     series: runs.map((r) => ({ color: r.color, dash: isSupp(r), style: roleStyle(r), points: rows(r.run_id).map((b) => ({ v: rate(b[m], b.eligible),
@@ -543,7 +550,7 @@ function renderDetail() {
       return `<tr><td><span class="info" tabindex="0" data-tip="${esc(t)}">${esc(d.label)}</span><div class="cell-sub mono">${esc(d.id)}</div></td><td class="small muted">${esc(def.denominator_id || (d.group === "historical" ? "R / Q" : "—"))}</td>
         ${runs.map((r) => valueCell(r, d.id, /_f1(_|$)/.test(d.id) ? "f1" : (metric(r.run_id, d.id)?.denominator ?? null) === null ? "count" : "pct", { bar: false })).join("")}</tr>`;
     }).join("");
-    return `<h3>${esc(g.label)}</h3><div class="tablewrap"><table class="grid compact">${head}${body}</table></div>`;
+    return `<h3>${esc(g.label)}</h3>${g.note ? `<p class="muted small">${esc(g.note)}</p>` : ""}<div class="tablewrap"><table class="grid compact">${head}${body}</table></div>`;
   }).join("");
   $("#dlMetricsView").href = apiUrl("/api/overview", { reference: S.ref, format: "csv", policy: S.policy, scope: S.scope });
   $("#dlMetricsAll").href = apiUrl("/api/overview", { reference: S.ref, format: "csv" });
@@ -616,9 +623,9 @@ async function loadGenes() {
 function outcomeChip(o, run) {
   const res = result(run.run_id);
   if (!o) return `<span class="status st-none" data-tip="${esc(shown(res) ? "gene not in this result" : (RESULT_LABEL[res?.status] || "no result"))}">—</span>`;
-  if (!o.cds_outcome) return `<span class="status st-none" data-tip="${esc(`pre-contract result: no comparator CDS outcome category\ncomparator class ${o.classification} / CDS ${o.classification_cds}\ncoordinate-exact (best pair): ${o.cds_exact ? "yes" : "no"}`)}">${o.cds_exact ? "exact*" : o.classification}</span>`;
+  if (!o.cds_outcome) return `<span class="status st-none" data-tip="${esc(`pre-contract result: no comparator CDS outcome category\n${classLines(o)}\ncoordinate-exact (best pair): ${o.cds_exact ? "yes" : "no"}`)}">${o.cds_exact ? "exact*" : o.classification}</span>`;
   const [lab, t] = OUTCOME[o.cds_outcome] || [o.cds_outcome, ""];
-  const extra = [`comparator: ${o.classification} / CDS ${o.classification_cds}`, `shared CDS bases ${fmtInt(o.cds_shared_bases)} (reciprocal overlap ${o.cds_overlap})`,
+  const extra = [classLines(o), `shared CDS bases ${fmtInt(o.cds_shared_bases)} (reciprocal overlap ${o.cds_overlap})`,
     o.cds_matched_id ? `best CDS partner ${o.cds_matched_id}` : "", o.one_to_one_partner ? `one-to-one exact pair: ${o.one_to_one_partner}` : o.cds_exact ? "coordinate-exact, but not in the one-to-one matching" : "",
     o.counterpart_count >= 2 ? `split: ${o.counterpart_ids}` : "", `CDS intron chain: best pair ${o.cds_intron_chain_match}, any pair ${o.cds_intron_chain_any_pair ?? "NA"}`].filter(Boolean).join("\n");
   return `<span class="status st-${esc(o.cds_outcome)}" data-tip="${esc(t + "\n" + extra)}">${esc(lab)}${o.counterpart_count >= 2 ? " ⇉" : ""}${o.cds_exact && !o.one_to_one_partner ? " ≠1:1" : ""}</span>`;
@@ -648,6 +655,18 @@ function pager(el, total, page, go) {
 }
 
 // ---------------------------------------------------------------- predictions
+function predRow(q) {
+  return `<tr class="click" tabindex="0" data-chrom="${esc(q.chrom)}" data-s="${q.start}" data-e="${q.end}">
+      <td class="mono">${esc(q.gene_id)}${q.original_gene_id && q.original_gene_id !== q.gene_id ? `<div class="cell-sub">file ID ${esc(q.original_gene_id)}</div>` : ""}</td>
+      <td class="mono">${esc(q.chrom)}:${fmtInt(q.start)}-${fmtInt(q.end)} ${esc(q.strand)}</td>
+      <td class="cds-class">${esc(cdsClassText(q))}</td>
+      <td>${q.cds_exact ? '<span class="status st-exact">exact</span>' : '<span class="small muted">no</span>'}</td>
+      <td class="mono small">${esc(q.one_to_one_partner || "—")}</td>
+      <td class="mono">${esc(q.cds_matched_id || "")}<div class="cell-sub">${esc(q.best_cds_ref_tx || "")}</div></td>
+      <td class="small">${esc((q.novel_category || "").replaceAll("_", " "))}</td>
+      <td class="small">${q.counterpart_count >= 2 ? `<span class="tag warn">merge</span> ${esc(q.counterpart_ids)}` : esc(q.counterpart_ids || "")}</td>
+      <td class="small muted exon-class">${esc(q.classification)}</td></tr>`;
+}
 function setupPredFilters() {
   $("#predRun").innerHTML = visibleRuns().map((r) => `<option value="${esc(r.run_id)}">${esc(runName(r))}</option>`).join("");
   $("#pnovel").innerHTML = '<option value="">any Novel context</option>' + NOVEL.map((id) => `<option value="${id.replace("query_novel_", "")}">${esc(S.dict[id]?.label || id)}</option>`).join("");
@@ -655,7 +674,7 @@ function setupPredFilters() {
   $("#dlPreds").onclick = () => (location.href = apiUrl("/api/predictions", { ...predParams(), format: "csv" }));
 }
 function predParams() {
-  return { reference: S.ref, policy: S.policy, scope: S.scope, run: $("#predRun").value, q: $("#pq").value, classification: $("#pclass").value,
+  return { reference: S.ref, policy: S.policy, scope: S.scope, run: $("#predRun").value, q: $("#pq").value, classification_cds: $("#pcds").value, classification: $("#pclass").value,
     novel_category: $("#pnovel").value, exact: $("#pexact").value, one_to_one: $("#pone").value, merge: $("#pmerge").checked ? "1" : "", limit: S.pageSize, offset: S.predPage * S.pageSize };
 }
 async function loadPredictions() {
@@ -667,16 +686,8 @@ async function loadPredictions() {
     const data = await api("/api/predictions", predParams());
     if (token !== S.predToken) return;
     $("#predCount").textContent = `${fmtInt(data.total)} predicted genes match; showing ${data.total ? data.offset + 1 : 0}–${data.offset + data.rows.length}. Novel means unmatched relative to the evaluated reference, not a demonstrated false positive.`;
-    const head = "<tr><th>Predicted gene (comparison ID)</th><th>Location</th><th>Classification</th><th>Best-pair exact</th><th>1:1 exact pair</th><th>Reference partner</th><th>Novel context</th><th>Counterparts</th></tr>";
-    const body = data.rows.map((q) => `<tr class="click" tabindex="0" data-chrom="${esc(q.chrom)}" data-s="${q.start}" data-e="${q.end}">
-      <td class="mono">${esc(q.gene_id)}${q.original_gene_id && q.original_gene_id !== q.gene_id ? `<div class="cell-sub">file ID ${esc(q.original_gene_id)}</div>` : ""}</td>
-      <td class="mono">${esc(q.chrom)}:${fmtInt(q.start)}-${fmtInt(q.end)} ${esc(q.strand)}</td>
-      <td>${esc(q.classification)}<div class="cell-sub">CDS ${esc(q.classification_cds)}</div></td>
-      <td>${q.cds_exact ? '<span class="status st-exact">exact</span>' : '<span class="small muted">no</span>'}</td>
-      <td class="mono small">${esc(q.one_to_one_partner || "—")}</td>
-      <td class="mono">${esc(q.cds_matched_id || "")}<div class="cell-sub">${esc(q.best_cds_ref_tx || "")}</div></td>
-      <td class="small">${esc((q.novel_category || "").replaceAll("_", " "))}</td>
-      <td class="small">${q.counterpart_count >= 2 ? `<span class="tag warn">merge</span> ${esc(q.counterpart_ids)}` : esc(q.counterpart_ids || "")}</td></tr>`).join("");
+    const head = `<tr><th>Predicted gene (comparison ID)</th><th>Location</th><th><span class="info" tabindex="0" data-tip="${esc(CDS_CLASS_TIP)}">${CDS_CLASS_LABEL}</span></th><th>CDS coordinate-exact (best pair)</th><th>1:1 exact pair</th><th>Reference partner</th><th>Novel context</th><th>Counterparts</th><th><span class="info" tabindex="0" data-tip="${esc(EXON_CLASS_TIP)}">${EXON_CLASS_LABEL}</span></th></tr>`;
+    const body = data.rows.map(predRow).join("");
     $("#predTable").innerHTML = `<table class="grid">${head}${body}</table>`;
     $$("#predTable tr.click").forEach((tr) => { const open = () => { selectTab("genes"); openLocus(tr.dataset.chrom, Number(tr.dataset.s), Number(tr.dataset.e), null); };
       tr.onclick = open; tr.onkeydown = (e) => { if (e.key === "Enter") open(); }; });
@@ -771,9 +782,9 @@ async function drawLocus() {
     }
     for (const t of tr.transcripts) {
       const o = t.outcome, st = t.stop_codon;
-      const lab = `${t.gene_id}${o?.one_to_one_partner ? " · 1:1 " + o.one_to_one_partner : o?.cds_exact ? " · exact" : ""}${o ? " · " + o.classification : ""}`;
+      const lab = `${t.gene_id}${o?.one_to_one_partner ? " · 1:1 " + o.one_to_one_partner : o?.cds_exact ? " · exact" : ""}${o ? " · CDS structural: " + cdsClassText(o) : ""}`;
       const stopTip = st ? `\nstop codon (--add-stop-codon): ${st.status} — ${st.reason}\nterminal CDS ${st.terminal_cds_start}-${st.terminal_cds_end}${st.status === "extended" ? " → " + st.new_terminal_cds_start + "-" + st.new_terminal_cds_end : ""}` : "";
-      out += glyph(t, y, clip, r.color, !t.evaluated, lab, `${t.transcript_id}${t.original_transcript_id && t.original_transcript_id !== t.transcript_id ? " (file ID " + t.original_transcript_id + ")" : ""}\ngene ${t.gene_id}\n${excludedText(t)}\n${o ? `comparator: ${o.classification} / CDS ${o.classification_cds}${o.novel_category ? "\nNovel: " + o.novel_category : ""}${o.counterpart_count >= 2 ? "\nmerge (" + o.counterpart_count + " reference counterparts)" : ""}` : "no outcome"}${stopTip}`, [], st && st.status === "extended" ? st : null);
+      out += glyph(t, y, clip, r.color, !t.evaluated, lab, `${t.transcript_id}${t.original_transcript_id && t.original_transcript_id !== t.transcript_id ? " (file ID " + t.original_transcript_id + ")" : ""}\ngene ${t.gene_id}\n${excludedText(t)}\n${o ? `${classLines(o)}${o.novel_category ? "\nNovel: " + o.novel_category : ""}${o.counterpart_count >= 2 ? "\nmerge (" + o.counterpart_count + " reference counterparts)" : ""}` : "no outcome"}${stopTip}`, [], st && st.status === "extended" ? st : null);
       y += rowH;
     }
   }
@@ -795,30 +806,32 @@ async function drawLocus() {
     return g + "</g>";
   }
 }
+// Boundary and intron differences need a CDS in common; a span partner without one has nothing comparable to report.
+function cdsDifferences(o) {
+  if (o.cds_start_diff_bp === null || o.cds_start_diff_bp === undefined) return '<span class="na">no best CDS pair</span>';
+  if (o.cds_shared_bases === 0) return '<span class="na" tabindex="0" data-tip="The best CDS pair shares no CDS base, so CDS boundaries and introns are not comparable. The comparator\'s stored values are unchanged.">not comparable: no shared CDS</span>';
+  const p = [];
+  if (o.cds_start_diff_bp) p.push(`start ${o.cds_start_diff_bp > 0 ? "+" : ""}${o.cds_start_diff_bp} bp`);
+  if (o.cds_stop_diff_bp) p.push(`stop ${o.cds_stop_diff_bp > 0 ? "+" : ""}${o.cds_stop_diff_bp} bp`);
+  if (o.cds_introns_missing) p.push(`${o.cds_introns_missing} reference intron(s) missing`);
+  if (o.cds_introns_extra) p.push(`${o.cds_introns_extra} extra predicted intron(s)`);
+  return p.length ? esc(p.join("; ")) : "identical CDS";
+}
 async function loadGeneDetail(geneId) {
   let d;
   try { d = await api("/api/gene", { reference: S.ref, policy: S.policy, gene_id: geneId }); } catch (e) { showError($("#geneDetail"), e); return; }
   const g = d.gene, runs = visibleRuns();
-  const diff = (o) => {
-    if (o.cds_start_diff_bp === null || o.cds_start_diff_bp === undefined) return '<span class="na">no best CDS pair</span>';
-    const p = [];
-    if (o.cds_start_diff_bp) p.push(`start ${o.cds_start_diff_bp > 0 ? "+" : ""}${o.cds_start_diff_bp} bp`);
-    if (o.cds_stop_diff_bp) p.push(`stop ${o.cds_stop_diff_bp > 0 ? "+" : ""}${o.cds_stop_diff_bp} bp`);
-    if (o.cds_introns_missing) p.push(`${o.cds_introns_missing} reference intron(s) missing`);
-    if (o.cds_introns_extra) p.push(`${o.cds_introns_extra} extra predicted intron(s)`);
-    return p.length ? esc(p.join("; ")) : "identical CDS";
-  };
   const rows = runs.map((r) => {
     const o = d.outcomes[r.run_id], res = result(r.run_id);
     if (!o) return `<tr>${runCell(r)}<td colspan="6" class="na">${esc(shown(res) ? "gene not in this result" : (RESULT_LABEL[res?.status] || "no result") + (res?.reason ? " — " + res.reason : ""))}</td></tr>`;
     const stop = o.query_stop_codon;
-    return `<tr>${runCell(r)}<td>${outcomeChip(o, r)}<div class="cell-sub">${esc(o.classification)} / CDS ${esc(o.classification_cds)}</div></td>
+    return `<tr>${runCell(r)}<td>${outcomeChip(o, r)}<div class="cell-sub">${CDS_CLASS_LABEL}: ${esc(cdsClassText(o))}</div><div class="cell-sub">${EXON_CLASS_LABEL}: ${esc(o.classification)}</div></td>
       <td class="mono small">${esc(o.best_cds_ref_tx || "—")}<div class="cell-sub">${esc(o.cds_matched_id || "")} ${esc(o.best_cds_query_tx || "")}</div></td>
       <td class="small">${o.one_to_one_partner ? `<span class="status st-exact">${esc(o.one_to_one_partner)}</span>` : o.cds_exact ? '<span class="tag warn">exact, not in 1:1</span>' : '<span class="muted">—</span>'}
         ${stop ? `<div class="cell-sub">stop ${esc(stop.status)}: ${esc(stop.terminal_cds_start)}-${esc(stop.terminal_cds_end)}${stop.status === "extended" ? " → " + esc(stop.new_terminal_cds_start) + "-" + esc(stop.new_terminal_cds_end) : ""}</div>` : ""}</td>
       <td class="num">${fmtInt(o.cds_shared_bases)}<div class="cell-sub">overlap ${o.cds_overlap ?? "—"}</div></td>
       <td class="small">best pair ${esc(o.cds_intron_chain_match || "NA")} · any pair ${esc(o.cds_intron_chain_any_pair || "NA")}${o.counterpart_count >= 2 ? `<br><span class="tag warn">split</span> ${esc(o.counterpart_ids)}` : ""}</td>
-      <td class="small">${diff(o)}</td></tr>`;
+      <td class="small">${cdsDifferences(o)}</td></tr>`;
   }).join("");
   const iso = d.isoforms.length ? `${d.isoforms.filter((i) => i.status === "evaluated").length} evaluated of ${d.isoforms.length} isoforms: ${d.isoforms.slice(0, 8).map((i) => `${i.transcript_id} (${i.status === "evaluated" ? i.selected_by : i.exclusion_reason})`).join(", ")}${d.isoforms.length > 8 ? ", …" : ""}` : "isoform statuses not available (no evaluated-transcript export)";
   $("#geneDetail").innerHTML = `<h3>${esc(g.gene_id)} ${g.name ? "· " + esc(g.name) : ""} <span class="small muted">${esc(g.biotype || "")} · ${esc(g.chrom)}:${fmtInt(g.start)}-${fmtInt(g.end)} ${esc(g.strand)}${g.original_gene_id && g.original_gene_id !== g.gene_id ? " · file ID " + esc(g.original_gene_id) : ""}</span></h3>

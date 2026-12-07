@@ -45,6 +45,16 @@ CONTRASTS = ("exact_in_focus", "missing_in_focus", "exact_in_both", "exact_in_ne
 CHROM_ORDER = (
     "(CASE WHEN {c} GLOB '[0-9]*' THEN CAST({c} AS INTEGER) ELSE 100000 END), {c}"
 )
+# Explanatory text of a stored limitation, replaced by limitation id when read; the
+# datasets are never rewritten and no value depends on this text.
+LIMITATION_TEXT = {
+    "stop_harmonised_best_pair_chain": (
+        "Stop-harmonised result under policy A: best-pair CDS intron-chain counts can "
+        "differ slightly from those of the same file in original coordinates, because "
+        "the extended terminal CDS changes best-pair ranking (0.8 reciprocal overlap). "
+        "Any-pair chains, unique introns, R and Q are unchanged."
+    ),
+}
 
 
 class QueryError(ValueError):
@@ -122,6 +132,10 @@ def _results(con, reference_id: str) -> list[dict]:
             "imported",
         ):
             r[key] = record.get(key)
+        r["limitations"] = [
+            {**item, "text": LIMITATION_TEXT.get(item.get("id"), item.get("text"))}
+            for item in r["limitations"] or []
+        ]
         out.append(r)
     return out
 
@@ -390,7 +404,10 @@ def query_genes(con, p: dict, csv=False) -> dict:
     if p.get("chrom"):
         where.append("o.chrom=?")
         args.append(p["chrom"])
-    if p.get("classification"):
+    if p.get("classification_cds"):
+        where.append("o.classification_cds=?")
+        args.append(p["classification_cds"])
+    if p.get("classification"):  # exon class (UTR-inclusive)
         where.append("o.classification=?")
         args.append(p["classification"])
     if p.get("novel_category"):
@@ -411,13 +428,28 @@ def query_genes(con, p: dict, csv=False) -> dict:
     total = con.execute(f"SELECT COUNT(*) {base}", args).fetchone()[0]
     limit = CSV_LIMIT if csv else min(_int(p.get("limit"), "limit", 100), PAGE_LIMIT)
     offset = 0 if csv else _int(p.get("offset"), "offset", 0)
+
+    # The download names each measure; the JSON keeps the comparator's column names.
+    # Class values stay the comparator's: the note only flags what cds_shared_bases already says.
+    def column(name: str, download_name: str) -> str:
+        return f"o.{name} AS {download_name}" if csv else f"o.{name}"
+
+    cds_class = column("classification_cds", "cds_structural_class")
+    if csv:
+        cds_class += (
+            ", CASE WHEN o.classification_cds='Partial_Match' AND o.cds_shared_bases=0 "
+            "THEN 'no_shared_cds' ELSE '' END AS cds_structural_class_note"
+        )
+    exon_class = column("classification", "exon_class_utr_inclusive")
+    coordinate_exact = column("cds_exact", "cds_coordinate_exact_best_pair")
+    one_to_one = column("one_to_one_partner", "one_to_one_exact_cds_partner")
     rows = [
         dict(r)
         for r in con.execute(
-            f"SELECT o.gene_id, o.original_gene_id, o.chrom, o.start, o.end, o.strand, o.classification, "
-            f"o.classification_cds, o.cds_exact, o.cds_overlap, o.cds_matched_id, o.best_cds_ref_tx, "
+            f"SELECT o.gene_id, o.original_gene_id, o.chrom, o.start, o.end, o.strand, {cds_class}, "
+            f"{exon_class}, {coordinate_exact}, o.cds_overlap, o.cds_shared_bases, o.cds_matched_id, o.best_cds_ref_tx, "
             f"o.best_cds_query_tx, o.novel_category, o.counterpart_count, o.counterpart_ids, "
-            f"o.strand_mismatch_basis, o.one_to_one_partner, o.evaluated_transcript_count, o.has_cds, "
+            f"o.strand_mismatch_basis, {one_to_one}, o.evaluated_transcript_count, o.has_cds, "
             f"o.scope_ids {base} ORDER BY {CHROM_ORDER.format(c='o.chrom')}, o.start LIMIT ? OFFSET ?",
             [*args, limit, offset],
         )
@@ -600,8 +632,8 @@ def locus(con, p: dict) -> dict:  # pylint: disable=too-many-locals
         ids = list({t["gene_id"] for t in txs})
         if policy and ids:
             for o in con.execute(
-                f"SELECT gene_id, classification, classification_cds, cds_exact, novel_category, counterpart_count, "
-                f"one_to_one_partner FROM query_outcomes WHERE run_id=? AND policy_id=? "
+                f"SELECT gene_id, classification, classification_cds, cds_exact, cds_shared_bases, novel_category, "
+                f"counterpart_count, one_to_one_partner FROM query_outcomes WHERE run_id=? AND policy_id=? "
                 f"AND gene_id IN ({','.join('?' * len(ids))})",
                 [run, policy, *ids],
             ):

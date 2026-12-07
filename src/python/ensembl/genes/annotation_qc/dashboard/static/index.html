@@ -40,7 +40,7 @@
       <div id="summaryTable"></div>
       <h2>Reference genes by CDS outcome <span class="small muted" id="outcomeContext"></span></h2>
       <div id="outcomeChart" class="chart"></div>
-      <p class="muted small">Each bar is one prediction run; segments are the comparator's per-gene CDS outcome counts (<span class="mono">cds_outcome_*</span> rows of metrics.tsv), which partition the evaluated reference genes R. Exact = coordinate-exact CDS in the gene's best CDS pair (not the one-to-one matching); ends ≠ and splice ≠ are partial agreement with the same or a different CDS intron chain; &lt; 0.8 shares CDS with lower reciprocal overlap; span = locus found without CDS overlap.</p>
+      <p class="muted small">Each bar is one prediction run; segments are the comparator's per-gene CDS outcome counts (<span class="mono">cds_outcome_*</span> rows of metrics.tsv), which partition the evaluated reference genes R. Exact = coordinate-exact CDS in the gene's best CDS pair (not the one-to-one matching); ends ≠ and splice ≠ are partial agreement with the same or a different CDS intron chain; &lt; 0.8 shares CDS with lower reciprocal overlap; span = same-strand span contact only; no shared CDS; not recovered as a CDS locus. Span, strand and missed depend on gene spans and exons, which can include reference UTRs; for a CDS-only predictor they are not coding prediction errors.</p>
       <div id="limitBox"></div>
       <details class="panel" id="countsPanel"><summary>Counts and denominators</summary><div id="summaryCounts"></div></details>
       <details class="panel"><summary>How to read these columns</summary>
@@ -49,6 +49,8 @@
           <p><b>One-to-one exact CDS recall / precision</b>: reference and predicted genes that share an identical CDS (same start, every splice site and the same stop) are matched one-to-one (maximum matching; each gene used once). Recall = TP / R, precision = TP / Q.</p>
           <p><b>One-to-one exact CDS F1</b> = 2 TP / (R + Q), on a 0–1 scale.</p>
           <p>The <b>per-gene coordinate-exact counts</b> under “Counts and denominators” are a different measure (each gene's best CDS pair, before matching) and can exceed TP.</p>
+          <p><b>CDS-only predictors</b>: use the CDS metrics on this page as the primary measures of agreement. They use CDS coordinates and do not change when a reference adds UTRs.</p>
+          <p><b>Exact and recovered</b> mean agreement with the reference annotation, not independent evidence such as RNA-seq.</p>
           <p id="policyExplain" class="muted"></p>
         </div>
       </details>
@@ -56,11 +58,11 @@
 
     <div id="view-structure" class="view">
       <div id="structureSummary"></div>
-      <p class="muted small">CDS intron chain: multi-segment reference genes whose CDS intron chain is identical in the best CDS pair, or in any transcript pair. Unique introns: (sequence, strand, start, end) sets, so their denominators grow with the number of evaluated isoforms. Split: a reference gene with ≥ 2 predicted counterparts; merge: a prediction with ≥ 2 reference counterparts (≥ 10 % shared CDS).</p>
+      <p class="muted small">CDS intron chain: multi-segment reference genes whose CDS intron chain is identical in the best CDS pair, or in any transcript pair. Unique introns: (sequence, strand, start, end) sets, so their denominators grow with the number of evaluated isoforms. Split: a reference gene with ≥ 2 predicted counterparts; merge: a prediction with ≥ 2 reference counterparts (≥ 10 % shared CDS among same-strand candidates). Supported means present in the reference annotation and recovered means present in the predictions; neither is independent transcriptomic support such as RNA-seq.</p>
       <h2>Splice sites along reference CDS structures</h2>
       <div id="plotStatus"></div>
       <div id="plotArea">
-        <h3>Where are reference CDS splice sites unsupported? <span class="ctls">
+        <h3>Where are reference CDS splice sites not reproduced by predictions? <span class="ctls">
           <span id="posCoord" class="seg small-seg" role="radiogroup" aria-label="Position coordinate"></span>
           <span id="posMin" class="seg small-seg" role="radiogroup" aria-label="Reference introns included"></span></span></h3>
         <div id="positionChart" class="chart"></div>
@@ -130,7 +132,8 @@
     <form id="predFilters" class="filters">
       <label>Run <select id="predRun"></select></label>
       <input id="pq" type="search" placeholder="Prediction ID" aria-label="Search predictions">
-      <select id="pclass" aria-label="Classification"><option value="">all classifications</option><option>Novel</option><option>Strand_Mismatch</option><option>Exact_Match</option><option>Structural_Mismatch</option><option>Partial_Match</option><option>Matched</option></select>
+      <select id="pcds" aria-label="CDS structural class"><option value="">CDS structural class: any</option><option>Exact_Match</option><option>Structural_Mismatch</option><option>Partial_Match</option><option>Novel</option><option>Strand_Mismatch</option><option>Missed</option><option>No_CDS</option></select>
+      <select id="pclass" aria-label="Exon class (UTR-inclusive)"><option value="">Exon class (UTR-inclusive): any</option><option>Exact_Match</option><option>Structural_Mismatch</option><option>Partial_Match</option><option>Matched</option><option>Novel</option><option>Strand_Mismatch</option></select>
       <select id="pnovel" aria-label="Novel context"><option value="">any Novel context</option></select>
       <select id="pexact" aria-label="Coordinate-exact CDS"><option value="">exact or not</option><option value="1">coordinate-exact CDS (best pair)</option><option value="0">not coordinate-exact</option></select>
       <select id="pone" aria-label="One-to-one exact pair"><option value="">1:1 pair: any</option><option value="1">in a 1:1 exact pair</option><option value="0">not in a 1:1 exact pair</option></select>
@@ -138,6 +141,7 @@
       <button class="btn primary" type="submit">Apply</button>
       <button class="btn" type="button" id="dlPreds">Download TSV</button>
     </form>
+    <p class="muted small">CDS structural class compares coding sequence only. Its Exact_Match means the same CDS intron chain with at least 0.8 reciprocal overlap, so start and stop may differ; CDS coordinate-exact and 1:1 exact pair are the stricter checks for an identical CDS. Exon class (UTR-inclusive), Matched and Novel use full exons or gene spans, so they can change with the presence or absence of reference UTR annotation; for a CDS-only predictor they are not coding prediction errors.</p>
     <div id="predCount" class="muted small" aria-live="polite"></div>
     <div id="predTable" class="tablewrap"></div>
     <div id="predPager" class="pager"></div>
