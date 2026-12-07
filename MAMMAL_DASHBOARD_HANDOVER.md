@@ -55,6 +55,7 @@ species configuration (JSON) ─► annotation-qc benchmark import/build ─► 
 | repository | `https://github.com/Ensembl/ensembl-genes` |
 | release branch | `feature/annotation-qc-mammal-dashboard` |
 | release tag (proposed) | `mammal-dashboard-v1.0.0` (annotated; created after review) |
+| presentation patch | `feature/annotation-qc-mammal-dashboard-v1.0.1` (tag `mammal-dashboard-v1.0.1` after review): labels and documentation only. Same comparator, definition, contract, results and datasets as v1.0.0 |
 | comparator baseline | `feature/annotation-qc-pairwise-compare` @ `febc0ca`: output contract `1.0`, definition `2026-10.1` |
 | relationship | the release branch is `febc0ca` + merge of the contract-v1 dashboard (`f81328f`, merge `e55a21c`) + dashboard commits. The comparator code (`metrics/`, `runners/`, `reports/`, `parsers/`) is byte-identical to `febc0ca` |
 | comparator build used for the mammalian results | `febc0ca`, registered in `benchmark/implementation_registry.json` (fingerprint `69f2821f…`), so these results show as *verified implementation febc0ca* |
@@ -154,6 +155,9 @@ annotation-qc pairwise-compare \
   writes `stop_codon_harmonisation.tsv` and `query_evaluated.stop_harmonised.gtf`. In the
   example, the focus predictor goes from 2 to 3 one-to-one exact genes. By convention the
   output goes under `<run>/stop_harmonised/<policy>` instead of `<run>/original/<policy>`.
+  Exact CDS matching uses the CDS coordinates as parsed, and conventions differ between
+  sources, so this audited step harmonises eligible predictions. On the mammalian dashboard
+  the adjusted Internal predictions are deliberately the primary result, not a supplement.
 
 ### D.3 The whole example (comparisons → dashboard dataset)
 
@@ -362,6 +366,25 @@ Definitions are in the *Metric dictionary* tab and in the comparator README
     exceed TP.
 - **Loci recovered** means a same-strand CDS overlap: the locus was found, not that the
   model is right.
+- **CDS-only predictors:** use one-to-one exact CDS, CDS introns and CDS-overlap locus
+  recovery. These use CDS coordinates and do not change when a reference adds UTRs.
+- **UTR-sensitive results** (exon-level agreement, gene-span detection, Missed, Novel) can
+  change with the reference's UTR annotation. They stay available for comparisons where UTRs
+  matter; for a CDS-only predictor they are not coding prediction errors.
+- **CDS structural class and exon class:** CDS structural class is the comparator's class of
+  the best CDS pair. Its `Exact_Match` is an identical CDS intron chain with at least 0.8
+  reciprocal overlap; start and stop may differ, so it does not mean identical CDS
+  coordinates. CDS coordinate-exact needs identical CDS intervals in the best pair, and
+  one-to-one exact CDS also uses each gene at most once; only those pairs count towards TP.
+  Exon class (UTR-inclusive) compares full exons, so an exact CDS can be exon class
+  `Partial_Match`. `Partial_Match (no shared CDS)` is span contact only; in the Predictions
+  TSV it is `Partial_Match` with `cds_structural_class_note` = `no_shared_cds`.
+- **Candidates, overlap and matching:** candidate genes have overlapping pairing spans (the
+  gene record extended over evaluated exons and CDS, definition 2026-10.1). CDS-overlap
+  recovery then needs a shared CDS base; one-to-one matching uses identical CDS only.
+- **Supported and recovered:** predicted CDS introns are *supported by the reference
+  annotation* and reference CDS introns are *recovered in predictions*. Neither is independent
+  transcriptomic support such as RNA-seq, unless such evidence is explicitly provided.
 - **CDS outcome bars** show the comparator's seven mutually exclusive per-gene outcomes
   (`cds_outcome_*`), which sum to R.
 - **Intron chains:** a multi-segment gene whose CDS intron chain is identical in the best

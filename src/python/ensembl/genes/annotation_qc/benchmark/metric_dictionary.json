@@ -7,7 +7,11 @@
   "R = evaluated reference genes in the scope (after evaluation mode, biotype filters, transcript selection, genome-mismatch exclusion and regions); Q = evaluated predicted genes in the scope.",
   "Status: ok; undefined (zero_denominator); not_applicable (transformation_not_applied, selection_not_canonical, requires_one_reference_transcript_per_gene); dashboard-side not_available (e.g. pre_contract_result). None of these is zero.",
   "One-to-one metrics (TP, recall, precision, F1) come from a maximum matching in which each gene is used once. Per-gene coordinate-exact counts are a different, best-pair measure and can exceed TP.",
-  "Stop-harmonised variants are supplementary: the same predictions after --add-stop-codon. They are listed beside their original-coordinate run and never ranked as separate tools.",
+  "Exact CDS matching uses the CDS coordinates as parsed, and stop-codon conventions differ between annotation sources. The comparator's optional --add-stop-codon step harmonises eligible predictions and audits every transcript. A harmonised result is either a supplementary variant listed beside its original-coordinate run or, as for Internal predictions on the mammalian dashboard, the primary result for that file.",
+  "For CDS-only predictors, use one-to-one exact CDS, CDS introns and CDS-overlap locus recovery as the primary measures of agreement. These use CDS coordinates and do not change when a reference adds UTRs. Exon-level, gene-span, Missed and Novel results can change with the reference's UTR annotation; they stay available for other comparisons and are not coding prediction errors.",
+  "Candidate gene pairs are genes whose pairing spans overlap by at least 1 bp; a pairing span is the gene record, extended over the exons and CDS of the gene's evaluated transcripts (definition 2026-10.1). Same-strand candidates are then compared. Being a candidate is not recovery: CDS-overlap locus recovery needs at least one shared CDS base, and one-to-one exact CDS matching uses identical CDS only, without spans.",
+  "CDS structural class comes from the comparator's best CDS pair and exon class from its best exon pair. Exon class (UTR-inclusive) compares full exons, so a prediction with an exact CDS can be Partial_Match there because the reference has UTRs. In the CDS structural class, Exact_Match means an identical CDS intron chain with at least 0.8 reciprocal CDS overlap; start and stop may differ, so it does not mean identical CDS coordinates. CDS coordinate-exact (best pair) needs every CDS interval identical, start and stop included. One-to-one exact CDS also needs an identical CDS and uses each gene at most once; only those pairs count towards TP, recall, precision and F1.",
+  "Supported, recovered and exact mean agreement with the reference annotation. None of these metrics measures independent transcriptomic evidence such as RNA-seq.",
   "Every value is for one reference, scope, policy and prediction run; values are never pooled across them."
  ],
  "groups": [
@@ -29,19 +33,23 @@
   },
   {
    "id": "outcome",
-   "label": "CDS outcome composition"
+   "label": "CDS outcome composition",
+   "note": "Exact, ends ≠, splice ≠ and < 0.8 use the best CDS pair. Span, strand and missed describe genes sharing no CDS and depend on UTR-inclusive spans."
   },
   {
    "id": "loci",
-   "label": "Reference loci"
+   "label": "Reference loci",
+   "note": "Gene-span, exon-contact and Missed counts can change with the presence or absence of reference UTR annotation, so for CDS-only predictors they are not coding prediction errors. Reference genes without CDS overlap is the CDS-based count."
   },
   {
    "id": "predictions",
-   "label": "Predictions"
+   "label": "Predictions",
+   "note": "Matched, Novel and Strand mismatch use UTR-inclusive spans and exons, so they can change with the presence or absence of reference UTR annotation. For CDS-only predictors they are not coding prediction errors."
   },
   {
    "id": "utr",
-   "label": "UTR-inclusive agreement (not for ranking CDS-only predictors)"
+   "label": "UTR-inclusive agreement (not for ranking CDS-only predictors)",
+   "note": "Agreement here depends on whether the reference transcript has UTRs. These measurements stay available for comparisons where UTRs are predicted and of interest."
   },
   {
    "id": "scale",
@@ -124,20 +132,20 @@
    "id": "locus_recovery_cds_overlap",
    "group": "headline",
    "label": "Loci recovered (same-strand CDS overlap)",
-   "definition": "A reference gene counts when an evaluated transcript of a same-strand gene-span partner shares at least one CDS base with it. Detection, not correctness.",
+   "definition": "A reference gene counts when an evaluated transcript of a same-strand candidate partner (overlapping pairing spans) shares at least one CDS base with it. Detection, not correctness.",
    "limitations": [
     "Under policy A any eligible reference isoform may supply the overlap.",
-    "Loci are paired by gene-record spans."
+    "Candidates come from pairing spans (the gene record, extended over evaluated exons and CDS); span contact alone never counts."
    ]
   },
   {
    "id": "cds_coordinate_exact_reference",
    "group": "pergene",
    "label": "Reference genes coordinate-exact (best CDS pair)",
-   "definition": "Reference genes whose best CDS pair (gene-span partners) has identical CDS intervals. Per gene, before one-to-one matching: can exceed TP when exact partners are shared.",
+   "definition": "Reference genes whose best CDS pair (same-strand candidate partners) has identical CDS intervals. Per gene, before one-to-one matching: can exceed TP when exact partners are shared.",
    "limitations": [
     "Not a one-to-one metric.",
-    "Loci are paired by gene-record spans: a transcript outside its own gene record is never compared with genes its gene is not paired with."
+    "Since definition 2026-10.1 pairing spans cover every evaluated transcript, so an identical CDS is always among the candidates."
    ]
   },
   {
@@ -147,7 +155,7 @@
    "definition": "Predicted genes whose best CDS pair has identical CDS intervals. Per gene, before one-to-one matching.",
    "limitations": [
     "Not a one-to-one metric.",
-    "Can differ from an independent identical-CDS count when predicted transcripts lie outside their own gene record (see limitations)."
+    "Since definition 2026-10.1 pairing spans cover every evaluated transcript, so an identical CDS is always among the candidates."
    ]
   },
   {
@@ -156,6 +164,7 @@
    "label": "One-to-one exact CDS pairs (TP)",
    "definition": "Pairs in the maximum bipartite matching of identical-CDS genes; rows of cds_exact_one_to_one_pairs.tsv.",
    "limitations": [
+    "Uses identical CDS only; gene and pairing spans play no part.",
     "Other maximum matchings with the same TP can exist inside components with several edges."
    ]
   },
@@ -165,7 +174,7 @@
    "label": "One-to-one exact CDS recall",
    "definition": "TP / R. TP = pairs in the maximum one-to-one matching of reference and predicted genes that share an identical CDS (same sequence, strand and every CDS interval); each gene is used at most once.",
    "limitations": [
-    "Stop-codon convention: a CDS that includes the stop codon never equals one that excludes it. Compare original-coordinate results; stop-harmonised variants are supplementary."
+    "Stop-codon convention: exact matching uses the CDS coordinates as parsed, so a CDS that includes the stop codon never equals one that excludes it. --add-stop-codon harmonises eligible predictions and audits every transcript."
    ]
   },
   {
@@ -175,7 +184,7 @@
    "definition": "TP / Q.",
    "limitations": [
     "Q includes predictions at loci the evaluated reference does not cover (pseudogenes, non-coding or unannotated loci).",
-    "Stop-codon convention: a CDS that includes the stop codon never equals one that excludes it. Compare original-coordinate results; stop-harmonised variants are supplementary."
+    "Stop-codon convention: exact matching uses the CDS coordinates as parsed, so a CDS that includes the stop codon never equals one that excludes it. --add-stop-codon harmonises eligible predictions and audits every transcript."
    ]
   },
   {
@@ -243,55 +252,67 @@
   {
    "id": "ref_unique_cds_introns_recovered",
    "group": "structure",
-   "label": "Reference CDS introns recovered (unique)",
-   "definition": "Unique (sequence, strand, start, end) CDS introns of evaluated reference transcripts also present in the prediction.",
+   "label": "Reference CDS introns recovered in predictions (unique)",
+   "definition": "Unique (sequence, strand, start, end) CDS introns of evaluated reference transcripts also present in the predictions.",
    "limitations": [
-    "Set-based: the denominator grows with the number of evaluated isoforms (policy A ≫ B, C)."
+    "Set-based: the denominator grows with the number of evaluated isoforms (policy A ≫ B, C).",
+    "Agreement with the reference annotation; not independent transcriptomic support such as RNA-seq."
    ]
   },
   {
    "id": "query_unique_cds_introns_supported",
    "group": "structure",
-   "label": "Predicted CDS introns supported (unique)",
-   "definition": "Unique predicted CDS introns also present in the evaluated reference.",
+   "label": "Predicted CDS introns supported by the reference annotation (unique)",
+   "definition": "Unique predicted CDS introns also present in the evaluated reference annotation.",
    "limitations": [
-    "Predicted introns at loci outside the evaluated reference count as unsupported."
+    "Predicted introns at loci outside the evaluated reference are not supported by the reference annotation.",
+    "Agreement with the reference annotation; not independent transcriptomic support such as RNA-seq."
    ]
   },
   {
    "id": "ref_unique_exon_introns_recovered",
    "group": "utr",
-   "label": "Reference exon introns recovered (unique, UTR-inclusive)",
+   "label": "Reference exon introns recovered in predictions (unique, UTR-inclusive)",
    "definition": "",
-   "limitations": []
+   "limitations": [
+    "Agreement with the reference annotation; not independent transcriptomic support such as RNA-seq."
+   ]
   },
   {
    "id": "query_unique_exon_introns_supported",
    "group": "utr",
-   "label": "Predicted exon introns supported (unique, UTR-inclusive)",
+   "label": "Predicted exon introns supported by the reference annotation (unique, UTR-inclusive)",
    "definition": "",
-   "limitations": []
+   "limitations": [
+    "Agreement with the reference annotation; not independent transcriptomic support such as RNA-seq."
+   ]
   },
   {
    "id": "cds_outcome_missed",
    "group": "outcome",
    "label": "CDS outcome: No partner",
    "definition": "One mutually exclusive outcome per reference gene; the seven outcomes sum to R.",
-   "limitations": []
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "cds_outcome_strand_mismatch",
    "group": "outcome",
    "label": "CDS outcome: Opposite-strand overlap only",
    "definition": "One mutually exclusive outcome per reference gene; the seven outcomes sum to R.",
-   "limitations": []
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "cds_outcome_span_only",
    "group": "outcome",
-   "label": "CDS outcome: Same-strand gene-span partner, no CDS overlap",
+   "label": "CDS outcome: Same-strand span contact only; no shared CDS; not recovered as a CDS locus",
    "definition": "One mutually exclusive outcome per reference gene; the seven outcomes sum to R.",
-   "limitations": []
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "cds_outcome_partial_lt08",
@@ -348,16 +369,16 @@
    "label": "Historical CDS Exact_Match (structural)",
    "definition": "Identical CDS intron chain with ≥ 0.8 reciprocal overlap; terminal coordinates may differ.",
    "limitations": [
-    "Not coordinate-exact."
+    "Not coordinate-exact: start and stop may differ. Not counted as one-to-one exact CDS TP."
    ]
   },
   {
    "id": "exon_coordinate_exact_reference",
    "group": "utr",
    "label": "Exon coordinates exact (UTR-inclusive)",
-   "definition": "",
+   "definition": "Reference genes whose best exon pair has identical exon intervals, UTRs included.",
    "limitations": [
-    "Near zero by construction for CDS-only predictors; not for ranking them."
+    "Depends on whether the reference transcript has UTRs: a CDS-only prediction can match only reference transcripts without UTRs, so the value varies with the reference's UTR annotation. Not for ranking CDS-only predictors."
    ]
   },
   {
@@ -371,29 +392,37 @@
    "id": "locus_detection_gene_span",
    "group": "loci",
    "label": "Gene-span locus detection",
-   "definition": "Reference genes with a same-strand gene-span partner (even without shared exons or CDS).",
-   "limitations": []
+   "definition": "Reference genes with a same-strand partner found through overlapping pairing spans (even without shared exons or CDS).",
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "locus_detection_exonic",
    "group": "loci",
    "label": "Span-detected with exonic overlap",
-   "definition": "",
-   "limitations": []
+   "definition": "Span-detected reference genes sharing exon bases with the partner; the exon contact may be in a UTR only.",
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "span_only_detection",
    "group": "loci",
    "label": "Span-detected without exonic overlap",
-   "definition": "",
-   "limitations": []
+   "definition": "Span-detected reference genes sharing no exon base with the partner.",
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "detected_without_cds_overlap",
    "group": "loci",
    "label": "Span-detected without CDS overlap",
-   "definition": "",
-   "limitations": []
+   "definition": "Span-detected reference genes sharing no CDS base with the partner: not recovered as a CDS locus.",
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "ref_genes_without_cds_overlap",
@@ -410,7 +439,8 @@
    "label": "Missed reference genes",
    "definition": "No same-strand partner and no opposite-strand feature overlap.",
    "limitations": [
-    "Includes genes on sequences without prediction records; whether those sequences were processed is often unknown."
+    "Includes genes on sequences without prediction records; whether those sequences were processed is often unknown.",
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
    ]
   },
   {
@@ -418,21 +448,27 @@
    "group": "loci",
    "label": "Strand mismatch (reference)",
    "definition": "",
-   "limitations": []
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "query_matched",
    "group": "predictions",
    "label": "Predictions with a same-strand reference partner",
-   "definition": "",
-   "limitations": []
+   "definition": "Predicted genes with a same-strand reference candidate through overlapping pairing spans; CDS need not be shared.",
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "query_matched_without_cds_overlap",
    "group": "predictions",
    "label": "Matched predictions without CDS overlap",
-   "definition": "",
-   "limitations": []
+   "definition": "Matched predicted genes sharing no CDS base with a partner.",
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "query_novel",
@@ -440,7 +476,8 @@
    "label": "Unmatched predictions (Novel)",
    "definition": "No same-strand reference partner and no opposite-strand feature overlap, relative to the evaluated reference.",
    "limitations": [
-    "Not demonstrated false positives: the reference may not annotate that locus (e.g. no mitochondrial reference genes)."
+    "Not demonstrated false positives: the reference may not annotate that locus (e.g. no mitochondrial reference genes).",
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
    ]
   },
   {
@@ -483,14 +520,18 @@
    "group": "predictions",
    "label": "Strand mismatch (predictions)",
    "definition": "",
-   "limitations": []
+   "limitations": [
+    "Can change with the reference's UTR annotation, because partners are found through UTR-inclusive spans. For a CDS-only predictor this is not a coding prediction error."
+   ]
   },
   {
    "id": "split_reference_genes",
    "group": "structure",
    "label": "Reference genes split",
    "definition": "Reference genes with ≥ 2 predicted counterparts (≥ 10 % shared CDS).",
-   "limitations": []
+   "limitations": [
+    "Candidates come from pairing spans; a counterpart needs at least 10 % of the shorter CDS shared (exons only if a gene has no CDS)."
+   ]
   },
   {
    "id": "split_query_genes_involved",
@@ -504,7 +545,9 @@
    "group": "structure",
    "label": "Predictions merging reference genes",
    "definition": "Predicted genes with ≥ 2 reference counterparts (≥ 10 % shared CDS).",
-   "limitations": []
+   "limitations": [
+    "Candidates come from pairing spans; a counterpart needs at least 10 % of the shorter CDS shared (exons only if a gene has no CDS)."
+   ]
   },
   {
    "id": "merge_reference_genes_involved",

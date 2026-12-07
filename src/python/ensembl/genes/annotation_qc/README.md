@@ -60,9 +60,15 @@ Then read, in this order:
 4. `sensitivity_cds.cds_intron_chain_recovered` / `multi_segment_cds_reference_genes`,
    `intron_support.cds`, `split_merge`, `novel_categories`.
 
-Most ab initio predictors annotate CDS only (no UTRs). For them, use the CDS metrics as the
-headline. Exon-level `Exact_Match` and `exon_coordinate_exact` also require the UTRs to
-agree, so for these predictors they stay near zero by construction.
+Most ab initio predictors annotate CDS only (no UTRs). For them, use one-to-one exact CDS,
+CDS introns and CDS-overlap locus recovery as the primary measures of agreement: they use
+CDS coordinates and do not change when a reference adds UTRs
+(`tests/annotation_qc/test_cds_utr_invariance.py`). Exon-level `Exact_Match` and
+`exon_coordinate_exact` also require the UTRs to agree, so for these predictors they depend
+on whether the reference transcript has UTRs. These measures, and gene-span, `Missed` and
+`Novel` results, stay available for comparisons where UTRs matter; for a CDS-only predictor
+they are not coding prediction errors. "Supported", "recovered" and "exact" mean agreement
+with the reference annotation, not independent evidence such as RNA-seq.
 
 ### Tested example: human and mouse Ensembl references
 
@@ -148,17 +154,19 @@ annotation-qc pairwise-compare \
 - **Exon lines that omit UTRs.** Some predictors write `exon` lines for the coding part
   only and describe UTRs solely with `five_prime_UTR`/`three_prime_UTR` lines (transcript
   and gene lines then extend beyond the exons). UTR lines are not read, so such files are
-  compared as written: exon metrics see no UTR, while gene spans (used for locus pairing)
-  still include it.
+  compared as written: exon metrics see no UTR, while pairing spans, which start from the
+  gene record, still include it.
 - **CDS convention:** CDS coordinates are compared as written. Ensembl GFF3, Tiberius,
   ANNEVO, Helixer, Vipsania and OrionGene include the stop codon in the CDS. If one file
   excludes it (e.g. GENCODE/GTF with separate `stop_codon` lines, or a CDS-only GTF whose
   gene lines end 3 bp after the last CDS), every complete gene differs by 3 bp and is never
   coordinate-exact, while CDS `Exact_Match` (same intron chain) is unaffected. Check the
   three genomic bases after each CDS end before interpreting terminal differences, and
-  keep any stop-harmonised re-run separate from the comparison of original coordinates.
-  `--add-stop-codon` performs that re-run for the query (see
+  label any stop-harmonised comparison as such. `--add-stop-codon` harmonises eligible
+  query transcripts and audits each one (see
   [Optional stop-codon harmonisation](#optional-stop-codon-harmonisation---add-stop-codon)).
+  A harmonised result can be supplementary to the original-coordinate comparison or, as for
+  Internal predictions on the mammalian dashboard, the primary result for that file.
 - **Identifiers.** Identity fields are `ID`/`Parent` (GFF3) and `gene_id`/`transcript_id`
   (GTF). Display names (`Name`, `gene_name`) are never used for linking, so repeated
   names are harmless. An identity value reused on **different sequences** (e.g. Tiberius
@@ -557,7 +565,10 @@ independently of the best exon pair (`cds_matched_id`, `best_cds_match_transcrip
 Coordinate-exact columns: `cds_coordinate_exact` is True only when the best CDS pair
 has identical CDS intervals, start and stop included; `exon_coordinate_exact` is the
 same for exons. CDS `Exact_Match` without `cds_coordinate_exact` usually means a
-different start codon.
+different start codon. CDS `Exact_Match` is therefore a structural class (the dashboard
+calls `classification_cds` the *CDS structural class*), not a statement that the CDS
+coordinates are identical. One-to-one exact CDS, the headline TP, is stricter: it needs an
+identical CDS and uses each gene at most once.
 
 Novel query genes keep the `Novel` class (they never count as matches) and get a
 `novel_category` from exon overlap, on either strand, with the reference **before**

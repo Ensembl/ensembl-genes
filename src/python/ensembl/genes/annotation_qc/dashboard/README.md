@@ -124,7 +124,10 @@ are reused (section 4).
 file should be shown (e.g. a prediction file whose CDS excludes the stop codon), configure
 one primary run with `comparator_options.add_stop_codon` and no original-coordinate run.
 It appears under its tool name like any other run; the option is listed in its tooltip,
-in Provenance & validation, and the added stop codons are marked in the locus view.
+in Provenance & validation, and the added stop codons are marked in the locus view. The
+mammalian dashboard uses this for Internal predictions: exact CDS matching uses the CDS
+coordinates as parsed, stop-codon conventions differ between sources, and the comparator's
+audited `--add-stop-codon` step harmonises the eligible transcripts of that file.
 
 ## 3. Workflow
 
@@ -231,13 +234,15 @@ comparator definition version and implementation identity.
   overlap), one-to-one coordinate-exact CDS recall and precision, one-to-one exact-CDS F1;
   below it, *reference genes by CDS outcome*: one bar per run from the comparator's
   `cds_outcome_*` rows (exact, ends ≠, splice ≠, < 0.8, span, strand, missed), which
-  partition R, so exact, partial and missed genes are compared side by side.
+  partition R, so exact, partial and missed genes are compared side by side. *Span* means
+  same-strand span contact only: no shared CDS, not recovered as a CDS locus.
   Tooltips (also on keyboard focus) give numerator, denominator, populations, status and
   reason. *Counts and denominators* separates the one-to-one matching (R, Q, TP, edges)
   from the per-gene best-pair coordinate-exact counts, which are a different measure.
   Limitations relevant to the rows are listed under the table and marked ⓘ in the row.
-- **Structural agreement**: CDS intron chain (best pair and any pair), unique intron
-  recovery and support, splits and merges; splice-site position and intron-length plots
+- **Structural agreement**: CDS intron chain (best pair and any pair), reference CDS
+  introns recovered in predictions, predicted CDS introns supported by the reference
+  annotation, splits and merges; splice-site position and intron-length plots
   from the comparator's tables. Under policy A they are not available (the manifest
   records `requires_one_reference_transcript_per_gene`); the page says so and offers B/C.
   Splice-site positions have two coordinates, both computed by the comparator in the
@@ -252,11 +257,32 @@ comparator definition version and implementation identity.
   pair and two-run contrast filters; the locus view with exact models and a per-run
   explanation table from the comparator's per-gene columns (CDS start/stop differences,
   missing/extra introns, best-pair and any-pair chains).
-- **Predictions**: per run, Novel context, merges, best-pair exactness and one-to-one pairs.
+- **Predictions**: per run, CDS structural class, then exon class (UTR-inclusive), Novel
+  context, merges, best-pair exactness and one-to-one pairs. The TSV columns are
+  `cds_structural_class`, `cds_structural_class_note`, `exon_class_utr_inclusive`,
+  `cds_coordinate_exact_best_pair` and `one_to_one_exact_cds_partner`. Class values are the
+  comparator's; the note is `no_shared_cds` for a `Partial_Match` with `cds_shared_bases` = 0
+  and empty otherwise. The API filters are `classification_cds` and `classification`.
 - **Provenance & validation**: registry builds and evidence, per-result implementation
   identity and output-checksum check, manifest provenance (prediction id, predictor, run
   label, original source path), input audits (processing scope), import report with
   pilots, validation issues.
+
+**Reading CDS and exon results.** For CDS-only predictors use one-to-one exact CDS, CDS
+introns and CDS-overlap locus recovery. CDS structural class is the comparator's
+`classification_cds` (best CDS pair) and exon class its `classification` (best exon pair,
+UTRs included), so an exact CDS can be exon class `Partial_Match`. In the CDS structural
+class, `Exact_Match` is an identical CDS intron chain with at least 0.8 reciprocal overlap;
+start and stop may differ, so it does not mean identical CDS coordinates. CDS
+coordinate-exact (best pair) needs identical CDS intervals, and one-to-one exact CDS also
+uses each gene at most once; only those pairs count towards TP, recall, precision and F1.
+Exon-level, gene-span, Missed and Novel results
+can change with the reference's UTR annotation; they stay available for other comparisons.
+Candidate genes are found through overlapping pairing spans (the gene record extended over
+evaluated exons and CDS, definition 2026-10.1). CDS-overlap recovery then needs a shared CDS
+base, and one-to-one matching uses identical CDS only. "Supported" means present in the
+reference annotation unless independent evidence is explicitly provided. Metric texts are
+read from the packaged `metric_dictionary.json`, so changing them needs no dataset rebuild.
 
 Run order: runs with a `display_role` (focus, then primary comparator), then
 `display.pinned_runs` and `display.preferred_tools` in order, then the other runs by
@@ -282,11 +308,11 @@ policy and scope; a supplementary variant follows its original. Deep links keep 
 
 ## 9. Limitations shown beside results
 
-- Transcripts outside their own gene record (`gene_span_checks.query.transcripts_outside`
-  in the summary) make span-paired per-gene exact counts potentially lower than an
-  independent identical-CDS count; one-to-one values are unaffected (e.g. Z. tritici GMB
-  run 2).
-- Under policy A a stop-harmonised variant's best-pair intron-chain count can differ
+- Under definitions before 2026-10.1, transcripts outside their own gene record
+  (`gene_span_checks.query.transcripts_outside` in the summary) could make per-gene exact
+  counts lower than an independent identical-CDS count; one-to-one values are unaffected
+  (e.g. Z. tritici GMB run 2). Since 2026-10.1 pairing spans cover every evaluated transcript.
+- Under policy A a stop-harmonised result's best-pair intron-chain count can differ
   slightly from the original's; any-pair chains, unique introns, R and Q do not.
 - Input audits (`runs[].input_audit`) report how many sequences carry predictions and
   whether the predictor recorded which sequences it processed; reference genes on
