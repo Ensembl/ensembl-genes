@@ -233,6 +233,488 @@
     "pyranges1": "1.4.5",
     "python": "3.13.13"
    }
+  },
+  {
+   "build_id": "340517a-py3.13-assembly",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "assembly",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "fb9ed8c0ee93c50c9a425baefce2024e69ac2569f7c87eaa5071ce7afc4025c6",
+   "notes": "Unified annotation QC milestone 1, component assembly (scheme 3). ",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/assembly.py": "08a9572d8d32626321a5a3f689dca12622d00f98218d923f04945350b0264147",
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/genome.py": "0ba0e611b7d3a04f069d36362daa9893be333ce8c496b2831c1d59ac126c5ae1"
+   },
+   "versions": {
+    "pandas": "3.0.6",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "340517a-py3.13-composition",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "composition",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "GFFM (feature-branch gffm.py) coding-gene statistics: zt_reference: 16 match, 0 differ; cat_reference: 16 match, 0 differ (milestone1_20261207/parity; GFFM input hierarchy-ordered, gene segments as mRNA)",
+     "type": "parity"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "fac17a96ca70f73b500736170524d94d8bbe9a59ac1ac1b2d24724734f93a1a8",
+   "notes": "Unified annotation QC milestone 1, component composition (scheme 3). ",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/composition.py": "4fe62ab786cf1facd0bc79207c5f133614587bd0ba77b10bfe20a7c0ffdf017c",
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/model.py": "b57a776a581834c5787ce1e296f7054af635338407df285fbd19620bcb3d0149",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "340517a-py3.13-validity",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "validity",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "81043daae3eaa76adec7500f5b0b5c72e19cc92ebf0ca09294eefc6bfc463d99",
+   "notes": "Unified annotation QC milestone 1, component validity (scheme 3). ",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/model.py": "b57a776a581834c5787ce1e296f7054af635338407df285fbd19620bcb3d0149",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "assessment/validity.py": "22923cdbcdd1b8de1d3777dcd8e90ea15ae28428467c5a5b9b6ed510cfd9dbe8",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "340517a-py3.13-cds_integrity",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "cds_integrity",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "events.compute_cds_metrics (historical) agrees for p0 = 0 on D0 (test_legacy_events_parity); feature-branch test_events.py: 11 retained, 6 adapted (test_events_legacy.py)",
+     "type": "parity"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "c7e5f36a4c0796f720d7a57c5d9c613df121493c2e8aba8d3373d8e924924d5e",
+   "notes": "Unified annotation QC milestone 1, component cds_integrity (scheme 3). ",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/cds_integrity.py": "6f9bbe20c927833b5ae307cdd5fcc789c8a27bf2edd6503ee8f05bffed6be6a5",
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/genome.py": "0ba0e611b7d3a04f069d36362daa9893be333ce8c496b2831c1d59ac126c5ae1",
+    "assessment/model.py": "b57a776a581834c5787ce1e296f7054af635338407df285fbd19620bcb3d0149",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "assessment/validity.py": "22923cdbcdd1b8de1d3777dcd8e90ea15ae28428467c5a5b9b6ed510cfd9dbe8",
+    "metrics/events.py": "278ef25ed51d6315fc8e0a5f45ec5d1fc4ee208df8aaf1a63a39fb7bf90a9b0d",
+    "metrics/pairwise/stop_codons.py": "84217501ad1db51680a7bcbabfef099e186a463a7aa44772367d92e11eef618a",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "biopython": "1.88",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "340517a-py3.13-gaps",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "gaps",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "67fc8977bdbbc8c7566ea473bcb07cceaf9bd643884db847ef71bf0798b5f93b",
+   "notes": "Unified annotation QC milestone 1, component gaps (scheme 3). ",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/gaps.py": "cff281cdd26808fb8f77266963a8f5672701db359d293c5c0e10e19d7182affe",
+    "assessment/genome.py": "0ba0e611b7d3a04f069d36362daa9893be333ce8c496b2831c1d59ac126c5ae1",
+    "assessment/model.py": "b57a776a581834c5787ce1e296f7054af635338407df285fbd19620bcb3d0149",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "assessment/validity.py": "22923cdbcdd1b8de1d3777dcd8e90ea15ae28428467c5a5b9b6ed510cfd9dbe8",
+    "metrics/pairwise/stop_codons.py": "84217501ad1db51680a7bcbabfef099e186a463a7aa44772367d92e11eef618a",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "340517a-py3.13-reference",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "reference",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "comparator code unchanged since 8a1a73e; 24 fungal bundles (definition 2026-10.1) re-run at 340517a: all IDENTICAL (milestone1_20261207/regression/M1_fungi_rerun_340517a.tsv); cmp.* rows equal the comparator's rows (test_reference_rows_are_the_comparator_rows)",
+     "type": "regression"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "6c2e59183b1376335f01c389557b37b4985f87c024bfcdea6137b9701f77c3b6",
+   "notes": "Unified annotation QC milestone 1, component reference (scheme 3). Runs pairwise-compare (contract 1.0, definition 2026-10.1) unchanged; the comparator's own scheme-2 build is registered separately (febc0ca-py3.13-runner).",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/reference.py": "43e9549179bcdc5f03b99b7088dbd61a255f5bc635745bf439200d32203d5a42",
+    "benchmark/contract_reader.py": "ca460fc518eef3cd539c7dd1cf3789d64befc9a6fd9b58fc6d9b8af7c0db514a",
+    "metrics/pairwise/classify.py": "c197689f9567e45db944fde7787b45138c59085c53b12ea237f12489395f9446",
+    "metrics/pairwise/contract.py": "86c64bd997f6f491fa104b2d697737268e1d07cb53563d402618df09bc316290",
+    "metrics/pairwise/evaluation_audit.py": "96876fba3056d9ad1a3a30f1e0795f580532e87e534523469e9b3b5788d8eb3c",
+    "metrics/pairwise/matching.py": "1d3e8e11a14888712942a18d0610fdf38ad6c8c0de312e857bef6db7d5b41a15",
+    "metrics/pairwise/selection.py": "5f7cd66058827a1e4d7baa312054fe114648402a51d825cb06fde1069fc1a2a5",
+    "metrics/pairwise/splice.py": "747b4d78629253a4c0429d7e2cbc106c584e742cbbeebf0fb8eb89c49d3917cf",
+    "metrics/pairwise/stop_codons.py": "84217501ad1db51680a7bcbabfef099e186a463a7aa44772367d92e11eef618a",
+    "metrics/pairwise/summary.py": "56f35a173e7d1e57a6128b63efe6495f9338042d228d4d973f2a1ed983adc2d3",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb",
+    "parsers/regions.py": "30a150619e33ef03170dbb95f355ab7a10f2177778fde849565a2ba28375bb54",
+    "parsers/seqnames.py": "0b583b834c52c5074051f1e8383c76a1420289330d216d4bd8c7221096f183b0",
+    "parsers/sequence.py": "f47e63d39b76979b54220c9a88db026b153e8d251d19f8fd5f16ba92040e7335",
+    "parsers/tool_output.py": "fb4d67448cf195299c73ce22c62b723999bfa111af69e56b73d0af5b25f5a9c7",
+    "reports/pairwise_compare.py": "ce5cd915206d1cb81911d9311d204c3e924cd165d7a3b7ddd824b6d15766cc4a",
+    "reports/pairwise_contract.py": "c119c8e8bc41729dd3fc93fe4fc02b6874fb5fcb11d99053612384abb7ad5501",
+    "reports/pairwise_plots.py": "fcfebc175be6c7708243348a7faa5702054848efddbfd26a8e793969d2e12d34",
+    "runners/pairwise_compare.py": "a250cd0548204a95e3b52d26c34b16d8bdc9893a3a50dcac9c0d2fedacec5f71"
+   },
+   "versions": {
+    "matplotlib": null,
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyfaidx": "0.9.1",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "340517a-py3.13-bundle",
+   "commit": "340517ab40707797fbbe881fb4b1cbd798697886",
+   "component": "bundle",
+   "definition_version": "2026-12.1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 340517ab40707797fbbe881fb4b1cbd798697886",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 340517a: 426 passed, 6 skipped (opt-in real-data tests), Python 3.13.13, pandas 3.0.6",
+     "type": "tests"
+    },
+    {
+     "detail": "D0 synthetic genome and annotation (GFF3, GTF, CDS-only) checked by construction; GFF3 = GTF except CDS length by stop convention (tests/annotation_qc/test_assessment_*.py)",
+     "type": "synthetic"
+    },
+    {
+     "detail": "Z. tritici reference assessed twice: manifest.json and all 21 checksummed outputs byte-identical (milestone1_20261207/real_data/zt_reference*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "final bundles at this commit, each recording this fingerprint: cat_internal_vs_reference, cat_reference, cat_utr_project_gtf, dog_reference, pig_reference, zt_ensembl_anno_vs_reference, zt_reference, zt_reference_repeat (D1 cat x3, D2 pig, D3 dog, D4 Z. tritici x3) and D0 examples cds_only, gff3_no_reference_scoped, gff3_with_reference, gtf",
+     "manifests_sha256": {
+      "examples/d0_synthetic/cds_only": "9c9511fe2cee56162bb74645d79f2fa0a411367c53ebf0bd12e09a627604dc5b",
+      "examples/d0_synthetic/gff3_no_reference_scoped": "b547cee9f8df1a5ca977b697cff88443bb4a4d609d632bf5e4efbc43ff9ea075",
+      "examples/d0_synthetic/gff3_with_reference": "9c560e3610826ec369c5f5e825e598991985dcf7cd3d39b6bfc808ca56880a63",
+      "examples/d0_synthetic/gtf": "5f8d832d60ac11b0c5167864494d8d0dd8fd13f4598f3b69743b0b63c3368287",
+      "real_data/cat_internal_vs_reference": "5bb785d23ddf899db9013929fb20ad0fa95836d86803ed835c432cd7066e9a88",
+      "real_data/cat_reference": "0fe1ee74c8696a124f6fbec2a717a157b001b2471ba15ca791eadbe52610d3c6",
+      "real_data/cat_utr_project_gtf": "614a22df6c0bd89f556cc30fb9830d6a6a059463a110ca65d4e6f5d6dbe5f9a5",
+      "real_data/dog_reference": "352658f2098c0f6ab2839c937af389667668fc9dc353a64d5eef64145ab565a5",
+      "real_data/pig_reference": "2915a178e9681d07982ceb2233c07942021a4caba275259ead73c44672ffca9e",
+      "real_data/zt_ensembl_anno_vs_reference": "a6b3acf9e74232d566f8b24a4040440d150c5f09e0cd0cc9ca0352a397d09487",
+      "real_data/zt_reference": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478",
+      "real_data/zt_reference_repeat": "0a6d73ed0875fa75bbac63b83aad0f96346439a72742642e58b72d4ba6066478"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "2092f14370bf6c56258c89f102d598369fe73d963ad7ad69e5c2e4f3ed8de470",
+   "notes": "Unified annotation QC milestone 1, component bundle (scheme 3). ",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/assembly.py": "08a9572d8d32626321a5a3f689dca12622d00f98218d923f04945350b0264147",
+    "assessment/cds_integrity.py": "6f9bbe20c927833b5ae307cdd5fcc789c8a27bf2edd6503ee8f05bffed6be6a5",
+    "assessment/components.py": "5605386708632ef447a1e72ef98e2ffdd99d901ab0c464401baf24e44a4e33e8",
+    "assessment/composition.py": "4fe62ab786cf1facd0bc79207c5f133614587bd0ba77b10bfe20a7c0ffdf017c",
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/metric_spec.json": "5a78e77fcf712f786ed5152633c8484432fa869ecf6265c7d92d9c5cf4ad5fac",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/gaps.py": "cff281cdd26808fb8f77266963a8f5672701db359d293c5c0e10e19d7182affe",
+    "assessment/genome.py": "0ba0e611b7d3a04f069d36362daa9893be333ce8c496b2831c1d59ac126c5ae1",
+    "assessment/model.py": "b57a776a581834c5787ce1e296f7054af635338407df285fbd19620bcb3d0149",
+    "assessment/reference.py": "43e9549179bcdc5f03b99b7088dbd61a255f5bc635745bf439200d32203d5a42",
+    "assessment/runner.py": "10b366b42b2710a0a7880111db1d594140548fe9c719193fd3d3ee62fe44b695",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "assessment/validity.py": "22923cdbcdd1b8de1d3777dcd8e90ea15ae28428467c5a5b9b6ed510cfd9dbe8",
+    "benchmark/contract_reader.py": "ca460fc518eef3cd539c7dd1cf3789d64befc9a6fd9b58fc6d9b8af7c0db514a",
+    "benchmark/registry.py": "3385fcb5d30fd3fb28261d9ae7ba5c359f4d97ef90eec294b56ffdfe685f2624",
+    "identity.py": "33a07ce0653c404bdea083092b0f62729521b41a9bbfe68eae84ec1b1afd6e3b",
+    "metrics/events.py": "278ef25ed51d6315fc8e0a5f45ec5d1fc4ee208df8aaf1a63a39fb7bf90a9b0d",
+    "metrics/pairwise/classify.py": "c197689f9567e45db944fde7787b45138c59085c53b12ea237f12489395f9446",
+    "metrics/pairwise/contract.py": "86c64bd997f6f491fa104b2d697737268e1d07cb53563d402618df09bc316290",
+    "metrics/pairwise/matching.py": "1d3e8e11a14888712942a18d0610fdf38ad6c8c0de312e857bef6db7d5b41a15",
+    "metrics/pairwise/splice.py": "747b4d78629253a4c0429d7e2cbc106c584e742cbbeebf0fb8eb89c49d3917cf",
+    "metrics/pairwise/stop_codons.py": "84217501ad1db51680a7bcbabfef099e186a463a7aa44772367d92e11eef618a",
+    "metrics/pairwise/summary.py": "56f35a173e7d1e57a6128b63efe6495f9338042d228d4d973f2a1ed983adc2d3",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "biopython": "1.88",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
   }
  ],
  "description": "Comparator builds identified by (fingerprint scheme, fingerprint). Generated with annotation-qc benchmark register-build; every file hash checked against the git objects of the commit.",
