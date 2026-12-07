@@ -1,54 +1,92 @@
 """
 annotation-qc CLI entry point.
 
-Each runner registers its own subcommand via a register(subparsers) function.
-To add a new runner: import it here and append it to RUNNERS.
+Each command lives in its own module, which registers its subcommand through a
+register(subparsers) function. Only the module of the command being run is
+imported (lazy dispatch), so a run loads the code it needs and nothing else: a
+``pairwise-compare`` run no longer loads the dashboard or benchmark code, and
+changes to those do not change the implementation fingerprint recorded by the
+comparator (scheme 2 hashes every loaded package file).
+
+To add a command: append (name, module, help) to COMMANDS.
 
 Usage:
-        python cli.py translation-validity \
-            --annotation_file annotations.gff3 --genome_fasta genome.fa
+        annotation-qc assess --genome genome.fa --annotation annotation.gtf --outdir results/
+        annotation-qc report --results results/ --output report.html
 """
 
 import argparse
+import importlib
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+# (command, module, one-line help). Modules marked with a leading "~" use
+# top-level imports ("from parsers.annotation import ...") and are imported with
+# the package directory on sys.path, as before.
+COMMANDS = (
+    (
+        "pairwise-compare",
+        "ensembl.genes.annotation_qc.runners.pairwise_compare",
+        "Compare a completed annotation with a trusted reference annotation.",
+    ),
+    (
+        "translation-validity",
+        "~runners.assess_translation_validity",
+        "Assess CDS translation validity with optional DIAMOND hits.",
+    ),
+    (
+        "benchmark",
+        "ensembl.genes.annotation_qc.benchmark.cli",
+        "Import and manage comparator results for the dashboard.",
+    ),
+    (
+        "dashboard",
+        "ensembl.genes.annotation_qc.dashboard.cli",
+        "Serve the local annotation-QC dashboard (localhost).",
+    ),
+    (
+        "parse-agat",
+        "~parsers.parse_agat",
+        "Convert an AGAT statistics report into named metrics.",
+    ),
+    (
+        "parse-interpro",
+        "~parsers.interpro",
+        "Summarise InterProScan output.",
+    ),
+)
 
-# pylint: disable=wrong-import-position
-from runners import assess_translation_validity, pairwise_compare
-from parsers import interpro, parse_agat
-from ensembl.genes.annotation_qc.benchmark import cli as benchmark_cli
-from ensembl.genes.annotation_qc.dashboard import cli as dashboard_cli
 
-RUNNERS = [
-    assess_translation_validity,
-    pairwise_compare,
-    benchmark_cli,
-    dashboard_cli,
-]
-
-PARSERS = [
-    parse_agat,
-    interpro,
-]
+def _load(module: str):
+    if module.startswith("~"):
+        sys.path.insert(0, str(Path(__file__).parent))
+        module = module[1:]
+    return importlib.import_module(module)
 
 
-def main():
-    """Parse arguments and dispatch to the appropriate runner subcommand."""
+def _requested(argv: list[str]) -> str | None:
+    """The subcommand named on the command line (first non-option word), if any."""
+    for word in argv:
+        if not word.startswith("-"):
+            return word
+    return None
+
+
+def main(argv: list[str] | None = None):
+    """Parse arguments, import only the requested command and dispatch to it."""
+    argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(
         prog="annotation-qc",
         description="Run quality checks on genome annotations.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
-
-    for runner in RUNNERS:
-        runner.register(subparsers)
-
-    for parser_module in PARSERS:
-        parser_module.register(subparsers)
-
-    args = parser.parse_args()
+    wanted = _requested(argv)
+    for name, module, help_text in COMMANDS:
+        if name == wanted:
+            _load(module).register(subparsers)
+        else:
+            subparsers.add_parser(name, help=help_text, add_help=False)
+    args = parser.parse_args(argv)
     args.func(args)
 
 

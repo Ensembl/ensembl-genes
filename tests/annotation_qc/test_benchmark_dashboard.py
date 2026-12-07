@@ -188,10 +188,13 @@ def test_results_failures_and_unavailable_policy(demo):
         if (t.run.run_id, t.policy.id) == ("SYNTH_toolX_m1", "A")
     )
     identity = task.assessment["identity"]
-    assert (identity["status"], identity["scheme"]) == (
-        "current_checkout",
-        "annotation_qc_loaded_files_by_path/2",
-    )
+    # The comparator runs in-process (runner path). Its scheme-2 build is registered
+    # for the interpreter/library versions of the fungi build (febc0ca-py3.13-runner);
+    # elsewhere the files equal this checkout. Either way it is never "unverified".
+    assert identity["scheme"] == "annotation_qc_loaded_files_by_path/2"
+    assert identity["status"] in ("verified", "current_checkout")
+    if identity["status"] == "verified":
+        assert identity["build_id"] == "febc0ca-py3.13-runner"
     assert task.assessment["outputs_check"]["status"] == "verified"
 
 

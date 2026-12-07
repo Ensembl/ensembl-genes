@@ -281,7 +281,11 @@ def test_original_and_harmonised_are_distinct_results(computed):
         "status": "not_applicable",
         "reason": "requires_one_reference_transcript_per_gene",
     }
-    assert results["SYNTH_pred_stop"]["identity"]["status"] == "current_checkout"
+    # registered runner-path build (febc0ca-py3.13-runner) or this checkout's files
+    assert results["SYNTH_pred_stop"]["identity"]["status"] in (
+        "verified",
+        "current_checkout",
+    )
 
 
 def test_harmonised_models_show_evaluated_coordinates(computed):

@@ -12,6 +12,11 @@ are never compared with each other.
                                              runner loaded by the ``annotation-qc``
                                              entry point is not covered
     annotation_qc_loaded_files_by_path/2     every loaded module file in the package
+    annotation_qc_static_closure/3           files a component declares: static import
+                                             closure of its entry modules plus its
+                                             data files (identity.py); used by the
+                                             standalone assessment, one identity per
+                                             component (analytical modules, report)
 
 Identification of one manifest (``identify``):
 
@@ -46,7 +51,10 @@ PACKAGED_REGISTRY = Path(__file__).with_name("implementation_registry.json")
 
 SCHEME_BY_NAME = "annotation_qc_loaded_modules_by_name/1"
 SCHEME_BY_PATH = "annotation_qc_loaded_files_by_path/2"
-SCHEMES = (SCHEME_BY_NAME, SCHEME_BY_PATH)
+SCHEME_STATIC_CLOSURE = "annotation_qc_static_closure/3"
+SCHEMES = (SCHEME_BY_NAME, SCHEME_BY_PATH, SCHEME_STATIC_CLOSURE)
+# Schemes whose file lists are complete enough to compare with this checkout.
+_CHECKOUT_COMPARABLE = (SCHEME_BY_PATH, SCHEME_STATIC_CLOSURE)
 
 VERIFIED = "verified"
 CURRENT_CHECKOUT = "current_checkout"
@@ -63,7 +71,7 @@ def scheme_of(implementation: dict) -> str:
 
 
 def recompute_fingerprint(source_files: dict, versions: dict) -> str:
-    """The comparator's fingerprint formula (identical in schemes 1 and 2)."""
+    """The fingerprint formula (identical in schemes 1, 2 and 3)."""
     text = json.dumps({"files": source_files, "versions": versions}, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -194,7 +202,7 @@ def identify(manifest: dict | None, registry: Registry) -> dict:
             "notes": entry.get("notes"),
             "reason": f"registered build {entry['build_id']} ({scheme})",
         }
-    if scheme == SCHEME_BY_PATH and files:
+    if scheme in _CHECKOUT_COMPARABLE and files:
         differing = sorted(rel for rel, h in files.items() if checkout_hash(rel) != h)
         if not differing:
             return {
@@ -231,6 +239,67 @@ def _git_blob_hash(repo: Path, commit: str, rel: str) -> str | None:
         check=False,
     )
     return hashlib.sha256(proc.stdout).hexdigest() if proc.returncode == 0 else None
+
+
+def entry_from_identity(
+    identity: dict,
+    repo: Path,
+    commit: str,
+    build_id: str,
+    definition_version: str | None = None,
+    evidence: list[dict] | None = None,
+    notes: str | None = None,
+) -> dict:
+    """
+    A registry entry for one scheme-3 component identity, checked against git.
+
+    The identity's fingerprint must recompute from its file hashes, and every
+    file hash must equal the SHA-256 of that file in ``commit``. Validation
+    evidence (tests, parity runs) is supplied by the caller; nothing is marked
+    verified without it.
+    Raises:
+            RegistryError naming the first inconsistency
+    """
+    if identity.get("scheme") != SCHEME_STATIC_CLOSURE:
+        raise RegistryError(f"not a scheme-3 identity: {identity.get('scheme')!r}")
+    if not evidence:
+        raise RegistryError("validation evidence is required to register a build")
+    if (
+        recompute_fingerprint(identity["source_files"], identity["versions"])
+        != identity["fingerprint"]
+    ):
+        raise RegistryError("fingerprint does not recompute from its file hashes")
+    differing = [
+        rel
+        for rel, digest in identity["source_files"].items()
+        if _git_blob_hash(repo, commit, rel) != digest
+    ]
+    if differing:
+        raise RegistryError(f"files differ from commit {commit}: {differing}")
+    full = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", commit],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    return {
+        "build_id": build_id,
+        "commit": full,
+        "scheme": SCHEME_STATIC_CLOSURE,
+        "component": identity.get("component"),
+        "fingerprint": identity["fingerprint"],
+        "versions": identity["versions"],
+        "source_files": identity["source_files"],
+        "definition_version": definition_version,
+        "evidence": [
+            {
+                "type": "git_objects",
+                "detail": f"every listed file hash equals the file in commit {full}",
+            },
+            *evidence,
+        ],
+        "notes": notes,
+    }
 
 
 def register_build(
