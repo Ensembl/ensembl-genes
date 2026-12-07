@@ -6,7 +6,11 @@ JSON/CSV API over one or more dashboard datasets (read-only SQLite). No hosted
 services, no comparison work at request time.
 
 Endpoints (all GET):
-    /api/experiments                         experiments served (with species and assembly)
+    /api/experiments                         experiments served (with clade, species and assembly)
+    /api/clade?clade=&metrics=a,b            every experiment of a clade: runs, result status
+                                             and the stored rows of the listed metrics (scope all)
+    /api/transition?exp=&reference=&policy=&a=&b=[&scope=&attribute=]
+                                             per-gene comparator CDS outcome of run a vs run b
     /api/meta?exp=                           configuration, policies, runs, validation, metric dictionary
     /api/overview?exp=&reference=[&format=csv&policy=&scope=]   stored metric rows (TSV: verbatim)
     /api/genes?exp=&reference=&policy=&...   reference-gene table (+format=csv)
@@ -97,6 +101,63 @@ def _csv(
     return out.getvalue()
 
 
+CLADE_RESULT_KEYS = ("identity", "definition_version", "contract_version", "output_dir")
+
+
+def clade_summary(datasets: Datasets, p: dict) -> dict:
+    """Stored metric rows (scope all) and result status of every experiment of one clade."""
+    clade = p.get("clade") or None
+    wanted = [m for m in (p.get("metrics") or "").split(",") if m]
+    out = []
+    for exp in datasets.dbs:
+        meta = datasets.meta(exp)
+        if (meta["experiment"].get("clade") or None) != clade:
+            continue
+        con = datasets.con(exp)
+        refs = []
+        for ref in meta["references"]:
+            ov = queries.overview(con, ref["id"])
+            refs.append(
+                {
+                    **{
+                        k: ref.get(k)
+                        for k in (
+                            "id",
+                            "species",
+                            "assembly",
+                            "assembly_accession",
+                            "annotation_release",
+                            "caveats",
+                        )
+                    },
+                    "results": [
+                        {
+                            k: r.get(k)
+                            for k in ("run_id", "policy_id", "status", "reason", *CLADE_RESULT_KEYS)
+                        }
+                        for r in ov["results"]
+                    ],
+                    "metrics": [
+                        m
+                        for m in ov["metrics"]
+                        if m["scope_id"] == queries.ALL
+                        and (not wanted or m["metric_id"] in wanted)
+                    ],
+                }
+            )
+        out.append(
+            {
+                "id": exp,
+                "experiment": meta["experiment"],
+                "runs": meta["runs"],
+                "policies": meta["policies"],
+                "display": meta.get("display"),
+                "references": refs,
+            }
+        )
+    return {"clade": clade, "experiments": out}
+
+
 def make_handler(datasets: Datasets):
     class Handler(BaseHTTPRequestHandler):
         server_version = "annotation-qc-dashboard"
@@ -143,7 +204,7 @@ def make_handler(datasets: Datasets):
                                 "id": e,
                                 **{
                                     k: datasets.meta(e)["experiment"].get(k)
-                                    for k in ("title", "description", "synthetic")
+                                    for k in ("title", "description", "synthetic", "clade")
                                 },
                                 **{
                                     k: (datasets.meta(e)["references"] or [{}])[0].get(k)
@@ -153,6 +214,8 @@ def make_handler(datasets: Datasets):
                             for e in datasets.dbs
                         ]
                     )
+                if url.path == "/api/clade":
+                    return self._json(clade_summary(datasets, p))
                 exp = p.get("exp") or next(iter(datasets.dbs))
                 con = datasets.con(exp)
                 if url.path == "/api/meta":
@@ -264,6 +327,8 @@ def make_handler(datasets: Datasets):
                     )
                 if url.path == "/api/locus":
                     return self._json(queries.locus(con, p))
+                if url.path == "/api/transition":
+                    return self._json(queries.transition(con, p))
                 return self._json({"error": f"unknown path {url.path}"}, 404)
             except (queries.QueryError, KeyError, IndexError) as error:
                 return self._json({"error": f"{type(error).__name__}: {error}"}, 400)

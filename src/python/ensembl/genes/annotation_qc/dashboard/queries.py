@@ -289,6 +289,13 @@ def genes(con, p: dict, csv=False) -> dict:
         where.append(exists.format(f"o.cds_exact={flag}"))
         where.append(exists.format(f"o.cds_exact={flag}"))
         args += [focus, compare]
+    if compare and p.get("compare_status"):
+        statuses = [s for s in p["compare_status"].split(",") if s in CDS_OUTCOMES]
+        if statuses:
+            where.append(
+                exists.format(f"o.cds_outcome IN ({','.join('?' * len(statuses))})")
+            )
+            args += [compare, *statuses]
     base = f"FROM ref_gene_policy g WHERE {' AND '.join(where)}"
     total = con.execute(f"SELECT COUNT(*) {base}", args).fetchone()[0]
     limit = CSV_LIMIT if csv else min(_int(p.get("limit"), "limit", 100), PAGE_LIMIT)
@@ -319,6 +326,94 @@ def genes(con, p: dict, csv=False) -> dict:
     for r in rows:
         r["outcomes"] = outcomes.get(r["gene_id"], {})
     return {"total": total, "offset": offset, "rows": rows}
+
+
+def _has_table(con, name: str) -> bool:
+    return (
+        con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
+        ).fetchone()
+        is not None
+    )
+
+
+def _attributes(con, source: str, transcript_ids: list[str]) -> dict:
+    """transcript id -> {key: value} of configured input attributes (labels only)."""
+    found: dict = {}
+    ids = [t for t in transcript_ids if t]
+    if not ids or not _has_table(con, "tx_attributes"):
+        return found
+    for i in range(0, len(ids), 900):
+        chunk = ids[i : i + 900]
+        for r in con.execute(
+            f"SELECT transcript_id, key, value FROM tx_attributes WHERE source=? "
+            f"AND transcript_id IN ({','.join('?' * len(chunk))})",
+            [source, *chunk],
+        ):
+            found.setdefault(r["transcript_id"], {})[r["key"]] = r["value"]
+    return found
+
+
+def transition(con, p: dict) -> dict:
+    """
+    Per reference gene, the comparator's CDS outcome in run ``a`` against run ``b``
+    (same reference, policy and scope): counts of the joined per-gene rows of the two
+    results. Nothing is classified here; ``by_attribute`` groups the genes of each
+    cell by a configured input attribute (e.g. GMB Evidence) of run b's compared
+    transcript (best CDS pair).
+    """
+    ref, policy, a, b = p["reference"], p["policy"], p.get("a"), p.get("b")
+    if not a or not b:
+        raise QueryError("a and b (run ids) are required")
+    clause, extra = _scope_clause("x", p.get("scope"))
+    base = (
+        "FROM ref_outcomes x JOIN ref_outcomes y ON y.reference_id=x.reference_id AND "
+        "y.policy_id=x.policy_id AND y.gene_id=x.gene_id AND y.run_id=? "
+        f"WHERE x.reference_id=? AND x.policy_id=? AND x.run_id=?{clause}"
+    )
+    args = [b, ref, policy, a, *extra]
+    cells = [
+        dict(r)
+        for r in con.execute(
+            f"SELECT x.cds_outcome AS a_outcome, y.cds_outcome AS b_outcome, "
+            f"x.cds_exact AS a_exact, y.cds_exact AS b_exact, COUNT(*) AS genes {base} "
+            "GROUP BY 1, 2, 3, 4",
+            args,
+        )
+    ]
+    single = {}
+    for run, other in ((a, b), (b, a)):
+        single[run] = con.execute(
+            f"SELECT COUNT(*) FROM ref_outcomes x WHERE x.reference_id=? AND x.policy_id=? "
+            f"AND x.run_id=?{clause} AND NOT EXISTS (SELECT 1 FROM ref_outcomes y WHERE "
+            "y.reference_id=x.reference_id AND y.policy_id=x.policy_id AND y.gene_id=x.gene_id "
+            "AND y.run_id=?)",
+            [ref, policy, run, *extra, other],
+        ).fetchone()[0]
+    by_attribute: list = []
+    key = p.get("attribute")
+    if key and _has_table(con, "tx_attributes"):
+        by_attribute = [
+            dict(r)
+            for r in con.execute(
+                f"SELECT x.cds_exact AS a_exact, y.cds_exact AS b_exact, "
+                f"COALESCE(t.value, CASE WHEN y.best_cds_query_tx IS NULL OR y.best_cds_query_tx='' "
+                f"THEN '(no compared transcript)' ELSE '(attribute not recorded)' END) AS value, "
+                f"COUNT(*) AS genes {base.replace('WHERE', 'LEFT JOIN tx_attributes t ON t.source=? AND t.transcript_id=y.best_cds_query_tx AND t.key=? WHERE', 1)} "
+                "GROUP BY 1, 2, 3 ORDER BY genes DESC",
+                [b, f"run:{b}", key, ref, policy, a, *extra],
+            )
+        ]
+    return {
+        "a": a,
+        "b": b,
+        "policy": policy,
+        "scope": p.get("scope") or ALL,
+        "cells": cells,
+        "only_in": single,
+        "attribute": key,
+        "by_attribute": by_attribute,
+    }
 
 
 def _stop_audit(con, run_id: str, transcript_ids: list[str]) -> dict:
@@ -511,6 +606,9 @@ def gene_detail(con, reference: str, policy: str, gene_id: str) -> dict:
             if o["best_cds_query_tx"]
             else None
         )
+        o["query_attributes"] = _attributes(
+            con, f"run:{o['run_id']}", [o["best_cds_query_tx"]]
+        ).get(o["best_cds_query_tx"])
         outcomes[o["run_id"]] = o
     runs = {
         r["run_id"]
@@ -639,8 +737,10 @@ def locus(con, p: dict) -> dict:  # pylint: disable=too-many-locals
             ):
                 q_out[o["gene_id"]] = dict(o)
         stops = _stop_audit(con, run, [t["transcript_id"] for t in txs])
+        attrs = _attributes(con, source, [t["transcript_id"] for t in txs])
         shown, run_hidden = [], 0
         for t in txs:
+            t["attributes"] = attrs.get(t["transcript_id"])
             s = st.get(t["transcript_id"]) or {}
             t["evaluated"] = s.get("status") == "evaluated"
             t["exclusion_reason"] = s.get("exclusion_reason")
