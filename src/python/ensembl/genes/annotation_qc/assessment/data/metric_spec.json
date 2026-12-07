@@ -1253,7 +1253,7 @@
    "group": "G04 CDS and ORF integrity",
    "module": "cds_integrity",
    "name": "Complete ORFs",
-   "definition": "Coding transcripts with a start codon of the table (ATG or listed alternative), a terminal stop (inside or adjacent), length in frame and no undocumented internal stop / coding transcripts assessable at both ends.",
+   "definition": "Coding transcripts with a start codon of the table (ATG or listed alternative), a terminal stop (inside or adjacent), length in frame, no undocumented internal stop and no ambiguous base / coding transcripts assessable at both ends.",
    "unit": "fraction",
    "kind": "ratio",
    "population": "coding transcripts assessable at both ends",
