@@ -381,3 +381,15 @@ def test_near_cognate_start_is_never_a_valid_start(d0, models):
     assert len(near)
     assert not near["orf_complete"].dropna().astype(bool).any()
     assert set(near["fb_start_status"]) <= {"near_cognate", "non_cognate"}
+
+
+def test_feature_counts_are_zero_not_missing_for_classes_without_them(models):
+    """A class present in the annotation with no CDS segments has a CDS segment count of 0 (a row), not no row."""
+    m = _metrics(composition.assess(models["gff3"]))
+    for cls in ("long_noncoding", "pseudogene"):
+        for metric in ("ann.cds_segment_count_transcript_level", "ann.cds_segment_count_unique"):
+            row = m.loc[(metric, f"class={cls}", "value")]
+            assert row["status"] == contract.OK and row["value"] == 0, (metric, cls)
+    classes = set(models["gff3"].transcripts["transcript_class"])
+    strata = set(m.loc["ann.exon_count_transcript_level"].index.get_level_values("stratum"))
+    assert strata == {"all"} | {f"class={c}" for c in classes}

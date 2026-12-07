@@ -45,6 +45,15 @@ def _strata(frame: pd.DataFrame, column: str):
         yield f"class={cls}", rows
 
 
+def _count_strata(frame: pd.DataFrame, column: str, classes):
+    """As _strata, plus an empty frame for every class of the annotation without such features:
+    a feature count of a class present in the annotation is 0, not missing."""
+    yield "all", frame
+    groups = dict(tuple(frame.groupby(column, sort=True)))
+    for cls in sorted(set(classes) | set(groups)):
+        yield f"class={cls}", groups.get(cls, frame.iloc[0:0])
+
+
 def representative(tx: pd.DataFrame) -> pd.DataFrame:
     """
     One coding transcript per gene by representative/canonical_tag_then_longest_cds/1:
@@ -117,8 +126,9 @@ def assess(model: AnnotationModel) -> contract.ModuleResult:
     # -- features: transcript-level and unique -----------------------------
     exons = model.exons.assign(cls=model.exons["transcript_id"].map(tx_class), length=model.exons["End"] - model.exons["Start"])
     cds = model.cds.assign(cls=model.cds["transcript_id"].map(tx_class))
+    classes = set(model.transcripts["transcript_class"])
     for name, table in (("exon", exons), ("cds_segment", cds)):
-        for stratum, rows in _strata(table, "cls"):
+        for stratum, rows in _count_strata(table, "cls", classes):
             result.value(f"ann.{name}_count_transcript_level", len(rows), "features", stratum=stratum)
             result.value(f"ann.{name}_count_unique", len(rows.drop_duplicates(DISTINCT)), "features", stratum=stratum)
     for stratum, rows in _strata(exons, "cls"):
@@ -133,11 +143,12 @@ def assess(model: AnnotationModel) -> contract.ModuleResult:
             result.unavailable(metric, contract.NOT_APPLICABLE, NO_EXONS, "features")
         result.summary_of("ann.intron_length", [], "bp", bins("length"), not_applicable_reason=NO_EXONS)
     else:
-        for stratum, rows in _strata(introns, "cls"):
+        for stratum, rows in _count_strata(introns, "cls", classes):
             result.value("ann.intron_count_transcript_level", len(rows), "features", stratum=stratum)
             unique = rows.drop_duplicates(["seqid", "gap_start", "gap_end", "Strand"])
             result.value("ann.intron_count_unique", len(unique), "features", stratum=stratum)
-            result.summary_of("ann.intron_length", rows["length"], "bp", bins("length"), stratum=stratum)
+            if len(rows) or stratum == "all":
+                result.summary_of("ann.intron_length", rows["length"], "bp", bins("length"), stratum=stratum)
 
     # -- representative transcript per coding gene -------------------------
     chosen = representative(tx)
