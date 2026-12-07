@@ -516,7 +516,9 @@ def validate_experiment(
             if ref.seqname_map and Path(ref.seqname_map).exists()
             else {}
         )
-        entry["sequence_check"] = _sequence_check(scan, lengths, where, issues, mapping)
+        entry["sequence_check"] = _sequence_check(
+            scan, lengths, where, issues, mapping, experiment.evaluation["genome_mismatch"]
+        )
         scope = (prep or {}).get("scope") or {}
         scope_seqs = scope.get("sequences")
         entry["scope"] = {
@@ -606,7 +608,9 @@ def validate_experiment(
             if ref.seqname_map and Path(ref.seqname_map).exists()
             else {}
         )
-        entry["sequence_check"] = _sequence_check(scan, lengths, where, issues, mapping)
+        entry["sequence_check"] = _sequence_check(
+            scan, lengths, where, issues, mapping, experiment.evaluation["genome_mismatch"]
+        )
         scope_seqs = ((ref_prep or {}).get("scope") or {}).get("sequences")
         if scope_seqs is not None:
             scope_set = set(scope_seqs)
@@ -655,9 +659,21 @@ def _sequence_check(
     where: str,
     issues: list,
     mapping: dict | None = None,
+    genome_mismatch: str = "error",
 ) -> dict:
+    """
+    Sequence names and bounds against the FASTA. Under ``genome_mismatch`` exclude or
+    warn the comparator handles such sequences itself (excluded from both annotations
+    and recorded in the manifest, or kept and counted), so they are warnings here.
+    """
     if lengths is None:
         return {"checked": False}
+    level = "error" if genome_mismatch == "error" else "warning"
+    handled = {
+        "error": "",
+        "exclude": "; genome_mismatch=exclude: the comparator removes them from both annotations and records them",
+        "warn": "; genome_mismatch=warn: kept, so their reference genes count as missed",
+    }[genome_mismatch]
     mapping = mapping or {}
     seqs = {
         mapping.get(s, s): v for s, v in scan["sequences"].items()
@@ -667,18 +683,18 @@ def _sequence_check(
     if missing:
         issues.append(
             _issue(
-                "error",
+                level,
                 where,
                 f"{len(missing)} sequences not in the genome FASTA: {missing[:5]} "
-                "(check the assembly or supply a seqname_map)",
+                f"(check the assembly or supply a seqname_map){handled}",
             )
         )
     if beyond:
         issues.append(
             _issue(
-                "error",
+                level,
                 where,
-                f"features beyond sequence ends on {beyond[:5]}; possibly a different assembly",
+                f"features beyond sequence ends on {beyond[:5]}; possibly a different assembly{handled}",
             )
         )
     return {
