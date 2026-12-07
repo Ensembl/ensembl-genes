@@ -30,6 +30,11 @@ COMMANDS = (
         "Assess one structural annotation with its genome FASTA (optionally against a reference).",
     ),
     (
+        "report",
+        "ensembl.genes.annotation_qc.report.cli",
+        "Write a portable HTML report from an assessment result bundle.",
+    ),
+    (
         "pairwise-compare",
         "ensembl.genes.annotation_qc.runners.pairwise_compare",
         "Compare a completed annotation with a trusted reference annotation.",

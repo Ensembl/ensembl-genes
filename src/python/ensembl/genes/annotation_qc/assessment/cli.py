@@ -73,6 +73,7 @@ def _add_args(parser) -> None:
         help="Argument passed verbatim to pairwise-compare, e.g. --comparator-arg=--evaluation-mode=coding. "
         "Repeatable.",
     )
+    scope.add_argument("--no-report", action="store_true", help="Do not write report.html after assessing.")
 
 
 def register(subparsers) -> None:
@@ -80,7 +81,7 @@ def register(subparsers) -> None:
         "assess",
         help="Assess one structural annotation with its genome FASTA (optionally against a reference).",
         description="Standalone structural annotation assessment from a genome FASTA and a GFF3/GTF "
-        "annotation. Writes a result bundle (metrics.tsv, manifest.json, ...).",
+        "annotation. Writes a result bundle (metrics.tsv, manifest.json, ...) and report.html.",
     )
     _add_args(parser)
     parser.set_defaults(func=_run)
@@ -110,3 +111,8 @@ def _run(args) -> None:
     except (FileExistsError, FileNotFoundError, ValueError) as error:
         sys.exit(f"ERROR: {error}")
     print(f"Result bundle written to {outdir}")
+    if not args.no_report:
+        from ensembl.genes.annotation_qc.report import render
+
+        path = render.write_report(outdir, outdir / "report.html")
+        print(f"Report written to {path}")

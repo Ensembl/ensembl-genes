@@ -50,7 +50,7 @@ def _metrics(path):
 
 def test_bundle_layout_and_contract(bundle):
     for name in ("manifest.json", "run_info.json", "metrics.tsv", "metric_definitions.json", "validation.json",
-                 "comparisons/pairwise/metrics.tsv"):
+                 "report.html", "comparisons/pairwise/metrics.tsv"):
         assert (bundle / name).exists(), name
     metrics = _metrics(bundle)
     assert list(metrics.columns) == contract.METRIC_COLUMNS
@@ -69,7 +69,7 @@ def test_manifest_checksums_and_identities(bundle):
     manifest = json.loads((bundle / "manifest.json").read_text())
     for rel, rec in manifest["outputs"].items():
         assert hashlib.sha256((bundle / rel).read_bytes()).hexdigest() == rec["sha256"], rel
-    assert "run_info.json" not in manifest["outputs"]
+    assert "report.html" not in manifest["outputs"] and "run_info.json" not in manifest["outputs"]
     assert manifest["inputs"]["genome"]["name"] == "genome.fa"
     assert "/" not in json.dumps(manifest["inputs"]).replace("\\/", "")  # no paths, names only
     for module in components.MODULES:
@@ -146,7 +146,7 @@ def test_a_failing_module_does_not_stop_the_others(d0, tmp_path, monkeypatch):
 
 
 def test_cds_only_bundle(d0, tmp_path):
-    out = _assess(d0, tmp_path / "cds_only", annotation=d0.cds_only_gtf)
+    out = _assess(d0, tmp_path / "cds_only", "--no-report", annotation=d0.cds_only_gtf)
     metrics = _metrics(out).set_index(["metric_id", "scope", "stratum", "statistic"])
     assert metrics.loc[("utr.presence", "all", "all", "value"), "status"] == contract.NOT_APPLICABLE
     assert metrics.loc[("gap.category", "all", "category=unresolved_cds_gap", "fraction"), "numerator"] == "2"
