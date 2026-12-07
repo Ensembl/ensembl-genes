@@ -79,6 +79,14 @@ class AnnotationModel:
     def sequences(self) -> set[str]:
         return set(self.genes["seqid"]) | set(self.transcripts["seqid"])
 
+    def subset(self, seqids: set[str]) -> "AnnotationModel":
+        """The same model restricted to records on ``seqids`` (an analysis scope)."""
+        keep = lambda t: t[t["seqid"].isin(seqids)].reset_index(drop=True)  # noqa: E731
+        return AnnotationModel(
+            self.path, self.format, keep(self.genes), keep(self.transcripts), keep(self.exons),
+            keep(self.cds), keep(self.extras), dict(self.parse_diagnostics), dict(self.seqname_map_applied),
+        )
+
 
 def _attr(raw: pd.DataFrame, name: str, rows) -> pd.Series:
     if name not in raw.columns:

@@ -175,6 +175,7 @@ class Gaps:
         self.table["sequence_available"] = False
         self._by_seq = {s: idx for s, idx in self.table.groupby("seqid").groups.items()}
         self._observed: dict[int, tuple] = {}
+        self._done = False
 
     def visit(self, sequence: Sequence) -> None:
         index = self._by_seq.get(sequence.name)
@@ -199,7 +200,10 @@ class Gaps:
                     acceptor = sequence.get(start, start + 2, "-")
             self._observed[i] = (donor, acceptor, excised)
 
-    def assess(self) -> contract.ModuleResult:
+    def observations(self) -> pd.DataFrame:
+        """Gap table with sequence observations (computed once, after the scan)."""
+        if self._done:
+            return self.table
         gaps = self.table
         for i, (donor, acceptor, excised) in self._observed.items():
             gaps.at[i, "donor"] = donor
@@ -221,9 +225,15 @@ class Gaps:
             else:
                 excised_stop.append(None)
         gaps["excised_is_stop"] = excised_stop
+        self._done = True
+        return gaps
 
+    def assess(self, gaps: pd.DataFrame | None = None, model: AnnotationModel | None = None) -> contract.ModuleResult:
+        """Metrics over ``gaps`` / ``model`` (default: everything; a scope passes subsets)."""
+        gaps = self.observations() if gaps is None else gaps
+        model = self.model if model is None else model
         result = contract.ModuleResult(MODULE)
-        types = self.model.transcripts["annotation_type"].value_counts()
+        types = model.transcripts["annotation_type"].value_counts()
         has_exons = types.get("full", 0) + types.get("noncoding", 0) > 0
         has_cds_only = types.get("cds_only", 0) > 0
         counts = gaps["category"].value_counts()

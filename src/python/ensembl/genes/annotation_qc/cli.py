@@ -25,6 +25,11 @@ from pathlib import Path
 # the package directory on sys.path, as before.
 COMMANDS = (
     (
+        "assess",
+        "ensembl.genes.annotation_qc.assessment.cli",
+        "Assess one structural annotation with its genome FASTA (optionally against a reference).",
+    ),
+    (
         "pairwise-compare",
         "ensembl.genes.annotation_qc.runners.pairwise_compare",
         "Compare a completed annotation with a trusted reference annotation.",

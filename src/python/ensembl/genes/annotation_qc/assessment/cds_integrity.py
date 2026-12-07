@@ -180,6 +180,7 @@ class CdsIntegrity:
             )
             self._by_seq.setdefault(item.seqid, []).append(item)
         self._visited: set[str] = set()
+        self._table: pd.DataFrame | None = None
 
     # -- scan -------------------------------------------------------------
     def visit(self, sequence: Sequence) -> None:
@@ -372,12 +373,15 @@ class CdsIntegrity:
         return record
 
     def finish(self) -> pd.DataFrame:
-        for seqid, items in self._by_seq.items():
-            if seqid not in self._visited:
-                for item in items:
-                    self.records.append(self._base(item, not_assessable_reason="sequence_not_available"))
-        frame = pd.DataFrame(self.records)
-        return frame.sort_values("transcript_id").reset_index(drop=True) if len(frame) else frame
+        """Per-transcript observations after the scan (computed once)."""
+        if self._table is None:
+            for seqid, items in self._by_seq.items():
+                if seqid not in self._visited:
+                    for item in items:
+                        self.records.append(self._base(item, not_assessable_reason="sequence_not_available"))
+            frame = pd.DataFrame(self.records)
+            self._table = frame.sort_values("transcript_id").reset_index(drop=True) if len(frame) else frame
+        return self._table
 
     # -- stop-codon convention ------------------------------------------------
     def convention(self, table: pd.DataFrame) -> dict:
@@ -420,8 +424,9 @@ class CdsIntegrity:
         return {"value": value, "status": status, "evidence": evidence, "counts": counts}
 
     # -- metrics -----------------------------------------------------------
-    def assess(self) -> tuple[contract.ModuleResult, dict]:
-        table = self.finish()
+    def assess(self, table: pd.DataFrame | None = None) -> tuple[contract.ModuleResult, dict]:
+        """Metrics over ``table`` (default: every observed transcript; a scope passes a subset)."""
+        table = self.finish() if table is None else table
         result = contract.ModuleResult(MODULE)
         convention = self.convention(table)
         if table.empty:
