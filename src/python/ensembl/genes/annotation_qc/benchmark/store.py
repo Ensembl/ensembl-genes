@@ -15,6 +15,9 @@ Contract results (output contract 1.0, benchmark/contract_reader.py):
     stop_codon_harmonisation.tsv   -> ``stop_codon_audit``
     evaluated_transcripts.tsv.gz   -> ``tx_status`` and, with the input files, the
                                       locus models (benchmark/models.py)
+    runs[].model_attributes        transcript attributes read from the same checked
+                                   input (e.g. GMB ``Evidence``) -> ``tx_attributes``;
+                                   labels shown beside models, never compared
 
 Pre-contract results go through the explicit legacy importer (legacy.py):
 identical-definition summary fields only, every other contract metric
@@ -143,6 +146,7 @@ CREATE TABLE IF NOT EXISTS tx_status (source TEXT, policy_id TEXT, transcript_id
     exclusion_reason TEXT, selected_by TEXT, exon_count INTEGER, cds_segment_count INTEGER, cds_length INTEGER,
     transformed TEXT);
 CREATE TABLE IF NOT EXISTS seq_maxlen (source TEXT, chrom TEXT, max_len INTEGER);
+CREATE TABLE IF NOT EXISTS tx_attributes (source TEXT, transcript_id TEXT, key TEXT, value TEXT);
 CREATE INDEX IF NOT EXISTS ix_results ON results (reference_id, run_id, policy_id);
 CREATE INDEX IF NOT EXISTS ix_metrics ON metrics (reference_id, policy_id, scope_id, run_id);
 CREATE INDEX IF NOT EXISTS ix_ro ON ref_outcomes (reference_id, policy_id, gene_id);
@@ -163,6 +167,7 @@ CREATE INDEX IF NOT EXISTS ix_tx ON transcripts (source, chrom, start);
 CREATE INDEX IF NOT EXISTS ix_tx_id ON transcripts (source, transcript_id);
 CREATE INDEX IF NOT EXISTS ix_txs ON tx_status (source, policy_id, transcript_id);
 CREATE INDEX IF NOT EXISTS ix_txs_gene ON tx_status (source, policy_id, gene_id);
+CREATE INDEX IF NOT EXISTS ix_txattr ON tx_attributes (source, transcript_id);
 """
 
 _PREFIX = re.compile(r"^(?:gene|transcript|chromosome|mRNA):")
@@ -228,6 +233,33 @@ def gene_names(path: Path) -> dict[tuple[str, str], str]:
                 if kv.get("gene_name"):
                     names[(p[0], kv.get("gene_id", ""))] = kv["gene_name"]
     return names
+
+
+def transcript_attributes(path: Path, keys: list[str]) -> dict[str, dict[str, str]]:
+    """
+    File transcript ID -> {key: value} for the requested attributes of transcript lines
+    (GFF3 mRNA/transcript ``ID``, GTF ``transcript_id``). Labels only.
+    """
+    wanted, found = set(keys), {}
+    opener = gzip.open if is_gzip(path) else open
+    with opener(path, "rt") as handle:  # type: ignore[operator]
+        for line in handle:
+            if line.startswith("#"):
+                continue
+            p = line.split("\t", 8)
+            if len(p) < 9 or p[2] not in ("mRNA", "transcript"):
+                continue
+            attrs = p[8].strip()
+            if "=" in attrs.split(";", 1)[0]:
+                kv = dict(x.split("=", 1) for x in attrs.strip(";").split(";") if "=" in x)
+                ident = _PREFIX.sub("", kv.get("ID", ""))
+            else:
+                kv = dict(_GTF_KV.findall(attrs))
+                ident = kv.get("transcript_id", "")
+            values = {k: v for k, v in kv.items() if k in wanted}
+            if ident and values:
+                found[ident] = values
+    return found
 
 
 def _int(v):
@@ -815,6 +847,7 @@ def _clear_models(con, source: str, gene_table: str, gene_key: str, owner: str) 
     con.execute(
         "DELETE FROM seq_maxlen WHERE source IN (?,?)", (source, f"genes:{source}")
     )
+    con.execute("DELETE FROM tx_attributes WHERE source=?", (source,))
     con.execute(f"DELETE FROM {gene_table} WHERE {gene_key}=?", (owner,))
 
 
@@ -1050,6 +1083,7 @@ def build_run_models(
                 }
                 for t, _, m in results
             },
+            "attributes": sorted(run.model_attributes),
         }
     )
     if _component_key(con, component) == key:
@@ -1069,6 +1103,14 @@ def build_run_models(
         parsed = parse_cache["frame"]
         models, statuses, checked = _rebuild_all(parsed, results, "query")
         names = _mapped_names(manifest0, "query")
+        attributes = []
+        if run.model_attributes:
+            by_file_id = transcript_attributes(
+                Path(manifest0["inputs"]["query"]["path"]), run.model_attributes
+            )
+            for tid, oid in zip(models.transcript_id, models.original_transcript_id):
+                for key, value in (by_file_id.get(oid) or by_file_id.get(tid) or {}).items():
+                    attributes.append((source, tid, key, value))
     except (ModelsUnavailable, ValueError, OSError, KeyError) as error:
         model_errors[source] = f"{type(error).__name__}: {error}"
         log(f"  run {run.run_id}: models unavailable ({model_errors[source][:160]})")
@@ -1085,6 +1127,7 @@ def build_run_models(
             f"INSERT INTO query_genes VALUES ({','.join('?' * 9)})", gene_rows
         )
         _store_models(con, source, models, statuses)
+        con.executemany("INSERT INTO tx_attributes VALUES (?,?,?,?)", attributes)
         _set_component(
             con,
             component,
@@ -1092,6 +1135,9 @@ def build_run_models(
             {
                 "transcripts": len(models),
                 "transformed": transformed,
+                "attributes": {
+                    k: sum(1 for a in attributes if a[2] == k) for k in run.model_attributes
+                },
                 "policies_checked": checked,
                 "seconds": round(time.time() - t0, 1),
             },
@@ -1257,6 +1303,10 @@ def _run_meta(experiment: Experiment) -> list[dict]:
             "tool": r.tool,
             "run_label": r.run_label,
             "label": r.display_label,
+            "method_class": r.method_class,
+            "backbone_run": r.backbone_run,
+            "backbone_note": r.backbone_note,
+            "model_attributes": r.model_attributes,
             "role": r.role,
             "variant": r.variant,
             "comparator_options": r.comparator_options,
@@ -1307,6 +1357,9 @@ def build_dashboard(experiment: Experiment, ws: Workspace, log=print) -> Path:
             "title": experiment.title,
             "description": experiment.description,
             "synthetic": experiment.synthetic,
+            "clade": experiment.clade,
+            "clade_notes": experiment.clade_notes,
+            "protein_qc": experiment.protein_qc,
             "config_path": str(experiment.path),
             "config_version": experiment.config_version,
         },

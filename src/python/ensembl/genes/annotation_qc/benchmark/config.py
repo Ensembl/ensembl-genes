@@ -18,6 +18,15 @@ Version-2 additions (all optional):
     display.preferred_tools tools listed first, in this order, before the ranked rest
     runs[].display_role     "focus" or "primary_comparator": the dataset of interest
                             and the main dataset it is compared with (presentation)
+    experiment.clade        grouping label for the clade overview ("Fungi")
+    experiment.clade_notes  notes shown in the clade overview (e.g. species not loaded)
+    experiment.protein_qc   {busco, omark, note}: separate completeness panel (text only)
+    runs[].method_class     existing_annotation / raw_predictor / pipeline / other
+    runs[].backbone_run     run_id of the raw predictor this pipeline run used as its
+                            backbone (same reference); pairs them in the backbone view
+    runs[].backbone_note    free text when the backbone is known but not configured
+    runs[].model_attributes transcript attributes of the input (e.g. GMB "Evidence")
+                            shown beside its models; labels only, never compared
 
 A configuration is a JSON file (or YAML, when PyYAML is installed through the
 ``dashboard`` extra). Relative paths are resolved against the directory that
@@ -48,6 +57,10 @@ Presentation only (never part of a cache key or comparison), except analysis sco
                                     heavier lines and their own marker shapes. A role
                                     whose run is absent is simply not shown
     ``display.pinned_runs``         run ids listed first, in this order
+    ``experiment.clade``, ``runs[].method_class``, ``runs[].backbone_run``,
+    ``runs[].backbone_note``, ``runs[].model_attributes``
+                                    grouping, raw-backbone -> pipeline pairing and
+                                    model labels for the dashboard
     ``display.preferred_tools``     tools listed next, in this order; the other runs
                                     follow in descending order of
                                     ``display.order_metric`` (default: one-to-one
@@ -77,6 +90,7 @@ PREPARATION_STEPS = ("decompress", "retype_transcript_types")
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$")
 ROLES = ("primary", "supplementary")
 DISPLAY_ROLES = ("focus", "primary_comparator")
+METHOD_CLASSES = ("existing_annotation", "raw_predictor", "pipeline", "other")
 ORDER_METRICS = (
     "exact_cds_one_to_one_recall",
     "exact_cds_one_to_one_f1",
@@ -181,6 +195,10 @@ class Run:
     companion_of: str | None = None  # presentation: listed after this run
     run_label: str | None = None  # e.g. "GMB run 2": several runs of one tool
     display_role: str | None = None  # presentation: focus / primary_comparator
+    method_class: str | None = None  # presentation: existing_annotation / raw_predictor / ...
+    backbone_run: str | None = None  # presentation: raw predictor run used as backbone
+    backbone_note: str | None = None
+    model_attributes: list[str] = field(default_factory=list)  # input attributes shown
     source: dict = field(default_factory=dict)  # original_path, sha256, recorded_in
     legacy_ids: dict = field(default_factory=dict)
     input_audit: Path | None = None
@@ -232,6 +250,9 @@ class Experiment:
     display: dict = field(default_factory=dict)
     registries: list[Path] = field(default_factory=list)
     config_version: int = CONFIG_VERSION
+    clade: str | None = None
+    clade_notes: list[str] = field(default_factory=list)
+    protein_qc: dict = field(default_factory=dict)
 
     def runs_for(self, reference_id: str) -> list[Run]:
         return [run for run in self.runs.values() if run.reference == reference_id]
@@ -620,6 +641,15 @@ def load_experiment(path: str | Path) -> Experiment:
         if not isinstance(legacy_ids, dict):
             problems.append(f"{what}.legacy_ids must be an object")
             legacy_ids = {}
+        method_class = spec.get("method_class")
+        if method_class is not None and method_class not in METHOD_CLASSES:
+            problems.append(f"{what}.method_class must be one of {METHOD_CLASSES}")
+        attributes = spec.get("model_attributes") or []
+        if not isinstance(attributes, list) or not all(
+            isinstance(a, str) and re.fullmatch(r"[A-Za-z0-9_.\-]+", a) for a in attributes
+        ):
+            problems.append(f"{what}.model_attributes must be a list of attribute names")
+            attributes = []
         runs[run_id] = Run(
             run_id=run_id,
             reference=spec.get("reference", ""),
@@ -644,6 +674,10 @@ def load_experiment(path: str | Path) -> Experiment:
             companion_of=spec.get("companion_of"),
             run_label=spec.get("run_label"),
             display_role=display_role,
+            method_class=method_class,
+            backbone_run=spec.get("backbone_run"),
+            backbone_note=spec.get("backbone_note"),
+            model_attributes=list(attributes),
             source=dict(source),
             legacy_ids=dict(legacy_ids),
             input_audit=_path(
@@ -662,6 +696,14 @@ def load_experiment(path: str | Path) -> Experiment:
             )
         elif run.role != "supplementary":
             problems.append(f"run {run.run_id}: companion_of needs role 'supplementary'")
+    for run in runs.values():
+        if run.backbone_run is None:
+            continue
+        other = runs.get(run.backbone_run)
+        if other is None or other.reference != run.reference or other is run:
+            problems.append(
+                f"run {run.run_id}: backbone_run must name another run on the same reference"
+            )
 
     imports = dict(raw.get("import") or {})
     if imports.get("benchmark_dir"):
@@ -684,6 +726,14 @@ def load_experiment(path: str | Path) -> Experiment:
         ]
 
     display = _display(raw.get("display"), runs, problems)
+    clade_notes = meta.get("clade_notes") or []
+    if not isinstance(clade_notes, list) or not all(isinstance(n, str) for n in clade_notes):
+        problems.append("experiment.clade_notes must be a list of strings")
+        clade_notes = []
+    protein_qc = meta.get("protein_qc") or {}
+    if not isinstance(protein_qc, dict):
+        problems.append("experiment.protein_qc must be an object")
+        protein_qc = {}
 
     if problems:
         raise ConfigError(problems)
@@ -704,6 +754,9 @@ def load_experiment(path: str | Path) -> Experiment:
         display=display,
         registries=[p for p in registries if p],
         config_version=raw.get("config_version", CONFIG_VERSION),
+        clade=meta.get("clade"),
+        clade_notes=list(clade_notes),
+        protein_qc=dict(protein_qc),
     )
 
 
