@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
@@ -267,7 +268,6 @@ def derive_refseq_core_db_name(
     genebuild_yyyymm: str | None = None,
 ) -> str:
     """Return the core DB name used for RefSeq core creation."""
-    from datetime import datetime
 
     species_token = species_db_name_token(species_name)
     accession_token = refseq_accession_db_token(assembly_accession)
@@ -280,9 +280,7 @@ def derive_refseq_core_db_name(
         or not date_suffix.isdigit()
         or not 1 <= int(date_suffix[4:]) <= 12
     ):
-        raise ValueError(
-            "genebuild_yyyymm must use YYYYMM format, e.g. 202612"
-        )
+        raise ValueError("genebuild_yyyymm must use YYYYMM format, e.g. 202612")
 
     return f"{species_token}_{accession_token}_core_{release}_{date_suffix}"
 
