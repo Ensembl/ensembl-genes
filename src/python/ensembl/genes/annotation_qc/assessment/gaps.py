@@ -243,6 +243,8 @@ class Gaps:
             if rows.empty:
                 continue
             result.summary_of("gap.length", rows["length"], "bp", bins("gap"), stratum=f"category={category}")
+        if gaps.empty:  # only single-segment models: the population of gaps does not exist
+            result.summary_of("gap.length", [], "bp", bins("gap"), not_applicable_reason="no_gaps_in_annotation")
         with_gaps = gaps.groupby("transcript_id")["length"].min()
         for threshold in self.thresholds:
             result.ratio(

@@ -134,3 +134,25 @@ def test_strand_and_hierarchy_errors(tmp_path):
     assert "overlapping_cds_segments" in issues["t1"]
     # overlapping CDS segments are excluded from the phase population
     assert result.tables["cds_phase"].empty
+
+
+def test_issue_total_is_reported_when_there_are_no_issues(tmp_path):
+    """A clean annotation has val.issue_counts total = 0 (status ok), not a missing metric."""
+    from ensembl.genes.annotation_qc.assessment import contract, runner
+
+    fasta = tmp_path / "g.fa"
+    fasta.write_text(">s1\n" + "ATGGCTGCTGCTTAA" + "A" * 100 + "\n")
+    gff = tmp_path / "clean.gff3"
+    gff.write_text(
+        "##gff-version 3\n"
+        "s1\tt\tgene\t1\t15\t.\t+\t.\tID=g1;biotype=protein_coding\n"
+        "s1\tt\tmRNA\t1\t15\t.\t+\t.\tID=t1;Parent=g1;biotype=protein_coding\n"
+        "s1\tt\texon\t1\t15\t.\t+\t.\tParent=t1\n"
+        "s1\tt\tCDS\t1\t15\t.\t+\t0\tParent=t1\n"
+    )
+    out = runner.run(runner.Options(genome=str(fasta), annotation=str(gff), outdir=str(tmp_path / "b")))
+    metrics = contract.read_tsv(out / "metrics.tsv")
+    rows = metrics[(metrics["metric_id"] == "val.issue_counts") & (metrics["scope"] == "all")]
+    assert list(rows["statistic"]) == ["total"]
+    assert rows.iloc[0]["status"] == contract.OK and rows.iloc[0]["value"] == "0"
+    assert not (metrics["status"] == contract.NOT_IMPLEMENTED).any()

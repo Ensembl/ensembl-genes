@@ -261,3 +261,30 @@ def test_cds_only_gaps_are_unresolved(d0, models):
     assert m.loc[("spl.annotated_intron_motif", "all", "value"), "status"] == contract.NOT_APPLICABLE
     assert m.loc[("spl.unresolved_gap_motif", "category=GT-AG", "fraction"), "numerator"] == 1
     assert m.loc[("gap.excised_stop_codons", "all", "fraction"), "status"] == contract.UNDEFINED
+
+
+def test_stop_convention_uses_informative_transcripts_only():
+    """3'-incomplete models (no stop at either position) are counted but are not evidence for a convention."""
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from ensembl.genes.annotation_qc.assessment.cds_integrity import CdsIntegrity
+
+    def table(in_cds, after, none):
+        rows = ["stop_in_cds"] * in_cds + ["stop_after_cds"] * after + ["no_stop"] * none
+        return pd.DataFrame({
+            "assessable": True, "p0": 0, "start_class": "canonical_ATG", "length_in_frame": True,
+            "ambiguous_bases": 0, "annotated_end_nf": False, "terminal_stop": rows,
+        })
+
+    me = SimpleNamespace(threshold=0.95, declared_convention=None)
+    verified = CdsIntegrity.convention(me, table(940, 2, 58))
+    assert (verified["value"], verified["status"]) == ("included", "verified")
+    assert verified["evidence"]["informative_transcripts"] == 942
+    assert verified["evidence"]["decidable_transcripts"] == 1000 and verified["counts"]["no_stop"] == 58
+    mixed = CdsIntegrity.convention(me, table(900, 100, 0))
+    assert (mixed["value"], mixed["status"]) == ("mixed", "unresolved")
+    nothing = CdsIntegrity.convention(me, table(0, 0, 10))
+    assert (nothing["value"], nothing["status"]) == ("unknown", "unresolved")
+    assert nothing["evidence"]["share_stop_in_cds"] is None

@@ -27,12 +27,15 @@ Per transcript (features/cds.tsv.gz):
                     | undocumented | not_assessable
     protein_length  complete codons from p0, terminal stop excluded
 
-Stop-codon convention. Over decidable transcripts (sequence and table
-available, p0 = 0, start codon of the table, in-frame length, no ambiguous
-base, not annotated 3' partial) the share with the stop inside the CDS and the
-share with the stop adjacent after it are counted. A share of at least
-``threshold`` (default 0.95) verifies the convention; otherwise it is
-unresolved. A declared convention is recorded as declared, with the observed
+Stop-codon convention. Decidable transcripts: sequence and table available,
+p0 = 0, start codon of the table, in-frame length, no ambiguous base, not
+annotated 3' partial. Of these, the informative ones have a stop at one of the
+two positions; the share with the stop inside the CDS and the share with the
+stop adjacent after it are taken over the informative transcripts (a model with
+no stop at either position is 3'-incomplete and says nothing about where the
+annotation places stops; it is counted and reported, not used as evidence). A
+share of at least ``threshold`` (default 0.95) verifies the convention;
+otherwise it is unresolved. A declared convention is recorded as declared, with the observed
 agreement. CDS coordinates are never adjusted.
 
 Legacy parity. events.compute_cds_metrics (historical translation validity) is
@@ -399,14 +402,17 @@ class CdsIntegrity:
             ]
         counts = {k: int((decidable["terminal_stop"] == k).sum()) if len(decidable) else 0
                   for k in ("stop_in_cds", "stop_after_cds", "no_stop")}
-        n = sum(counts.values())
+        decidable_n = sum(counts.values())
+        n = counts["stop_in_cds"] + counts["stop_after_cds"]  # informative: a stop at one of the two positions
         share_in = counts["stop_in_cds"] / n if n else None
         share_after = counts["stop_after_cds"] / n if n else None
         evidence = {
-            "decidable_transcripts": n,
+            "decidable_transcripts": decidable_n,
+            "informative_transcripts": n,
             **counts,
             "share_stop_in_cds": share_in,
             "share_stop_after_cds": share_after,
+            "share_no_stop_of_decidable": counts["no_stop"] / decidable_n if decidable_n else None,
             "threshold": self.threshold,
         }
         if self.declared_convention:

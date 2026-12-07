@@ -454,7 +454,8 @@
       tile("Complete ORFs", one("cds.orf_complete", "all", "fraction")),
       tile("Length in frame (3' complete)", one("cds.length_multiple_of_three", "all", "fraction")),
       tile("CDS with ambiguous bases", one("cds.ambiguous_bases", "all", "fraction")),
-      textTile("Stop codon in CDS", conv ? conv.value : "–", conv ? conv.status + " (" + fmtInt(conv.evidence.decidable_transcripts) + " decidable models)" : "")));
+      textTile("Stop codon in CDS", conv ? conv.value : "–", conv ? conv.status + " (" + fmtInt(conv.evidence.informative_transcripts) + " informative of " +
+        fmtInt(conv.evidence.decidable_transcripts) + " decidable models; " + fmtInt(conv.evidence.no_stop) + " without a stop)" : "")));
     s.appendChild(el("div", { class: "two" },
       catBars("cds.start_codon"), catBars("cds.terminal_stop"), catBars("cds.internal_stop"), catBars("cds.genetic_code"),
       histogram("ann.protein_length")));

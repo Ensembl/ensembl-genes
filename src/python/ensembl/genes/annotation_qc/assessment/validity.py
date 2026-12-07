@@ -414,6 +414,8 @@ def assess(
         )
     diag = pd.DataFrame(result.diagnostics, columns=contract.DIAGNOSTIC_COLUMNS)
     issue_counts = diag.groupby("code").size().to_dict() if len(diag) else {}
+    # the total is always emitted: an annotation with no structural issue has a true count of zero
+    result.value("val.issue_counts", int(len(diag)), unit="issues", statistic="total")
     result.categories("val.issue_counts", {k: int(v) for k, v in issue_counts.items()}, unit="issues")
     result.tables["transcript_issues"] = pd.DataFrame(
         sorted(
