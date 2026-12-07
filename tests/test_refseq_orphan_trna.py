@@ -1,3 +1,5 @@
+"""Regression tests for RefSeq tRNAs without explicit parent genes."""
+
 from ensembl.genes.ensembl_loading.gff_annotation import (
     parse_converted_gff3,
     reconcile_annotation,
