@@ -441,7 +441,9 @@
     const ids = ["ann.gene_count", "ann.transcript_count", "ann.coding_transcript_count", "ann.exon_count_transcript_level",
       "ann.exon_count_unique", "ann.cds_segment_count_transcript_level", "ann.cds_segment_count_unique",
       "ann.intron_count_transcript_level", "ann.intron_count_unique"];
-    const rows = strata.map((st) => { const r = { stratum: st }; ids.forEach((id) => { r[id] = one(id, st); }); return r; });
+    // A metric unavailable as a whole (e.g. introns of a CDS-only annotation) has only an "all" row: show it per class too.
+    const whole = (id) => { const a = one(id, "all"); return a && a.status !== "ok" ? a : null; };
+    const rows = strata.map((st) => { const r = { stratum: st }; ids.forEach((id) => { r[id] = one(id, st) || whole(id); }); return r; });
     const render = {}; ids.forEach((id) => { render[id] = (r) => valueNode(r[id], { bare: true }); });
     s.appendChild(el("h3", { text: "Counts by class (transcript-level and unique features)" }));
     s.appendChild(table(["stratum"].concat(ids), rows, { render }));
