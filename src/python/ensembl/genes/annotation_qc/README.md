@@ -1,5 +1,58 @@
 # Annotation QC
 
+## Assess one annotation (`annotation-qc assess`)
+
+`annotation-qc assess` is a standalone structural assessment of one annotation from
+its genome FASTA and a GFF3 or GTF file (plain, gzip or BGZF). No other evidence is
+needed. A reference annotation is optional; with one, the comparator below runs
+unchanged and its 66 metrics are included. Assessment never modifies the annotation.
+
+```bash
+# Annotation and genome only
+annotation-qc assess --genome genome.fa.gz --annotation annotation.gff3.gz --outdir qc/my_run
+
+# With a reference annotation (adds the comparator's metrics, contract 1.0)
+annotation-qc assess --genome genome.fa.gz --annotation predictions.gtf \
+    --reference reference.gff3.gz --outdir qc/predictions_vs_reference \
+    --comparator-arg=--evaluation-mode=protein_coding \
+    --comparator-arg=--reference-transcript-biotypes=protein_coding
+
+# A named sequence subset reported beside the whole input; mitochondrial code for MT
+annotation-qc assess --genome pig.fa.gz --annotation pig.gff3.gz --outdir qc/pig \
+    --analysis-scope chr1_18_X=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,X \
+    --genetic-code-override MT=2
+
+# Regenerate the HTML report from a bundle (reads the bundle only; works offline)
+annotation-qc report --results qc/my_run --output qc/my_run/report.html
+```
+
+| module | what it reports |
+|---|---|
+| G01 assembly | length, sequence and contig counts, N50, GC, N and soft-masked fractions |
+| G02 composition | genes and transcripts by biotype class; exons, CDS segments and introns (transcript-level and unique); length distributions; UTR presence and lengths; representative CDS length (named policy) |
+| G03 validity | sequence names and bounds, hierarchy, strands, exon/CDS overlaps, CDS outside exons, phase consistency, partial models, stop-codon convention (verified from sequence) |
+| G04 CDS integrity | start codon class (table-aware), terminal stop, internal stops (documented exceptions kept apart), frame, ambiguous bases, complete ORFs, protein length |
+| G06 gaps | every exon gap and CDS gap classified (annotated intron, suspected or documented sequence correction, CDS gap spanning an intron, unresolved); motifs; short-gap counts at several thresholds (no universal threshold) |
+| G07 reference agreement | the comparator's metrics; `not_available` (`missing_input:reference`) without `--reference` |
+
+Main options: `--annotation-format`, `--seqname-map` (annotation → FASTA names),
+`--genetic-code` and `--genetic-code-override SEQ=TABLE` (organelle sequences are not
+assessed without an explicit table), `--stop-codon-convention included|excluded`
+(declare instead of verify), `--short-gap-thresholds`, `--contig-break-min-n`,
+`--analysis-scope ID=SEQ,...` (repeatable), `--comparator-arg` (passed verbatim to
+`pairwise-compare`), `--no-report`.
+
+Every metric row has a status: `ok`, `not_available`, `not_applicable`, `undefined`,
+`insufficient_evidence`, `failed` or `not_implemented`. A missing value is never written
+as zero. All transcripts are assessed by default; a metric that uses one transcript per
+gene names its policy. Each module records its own implementation identity, so a change
+to the report or the CLI never changes the identity of a result. The bundle layout,
+schemas, statuses and provenance are described in
+[`docs/annotation_qc/assessment_bundle.md`](../../../../../docs/annotation_qc/assessment_bundle.md).
+
+Resources (Apple M-series laptop, 16 GB): about 10 s and 0.3 GB for a 40 Mb fungal genome;
+mammalian genomes take a few minutes and a few GB (one run at a time on 16 GB machines).
+
 ## Compare an annotation to a reference
 
 `annotation-qc pairwise-compare` compares any **query** annotation (gene predictions from
