@@ -289,6 +289,8 @@
     }
     const count = el("span", { class: "muted" });
     controls.appendChild(count);
+    const notice = truncationNotice(rows.length, opts);
+    if (notice) box.appendChild(notice);
     box.appendChild(controls);
     const holder = el("div");
     box.appendChild(holder);
@@ -300,8 +302,8 @@
         && (!q || columns.some((c) => String(r[c] === null || r[c] === undefined ? "" : r[c]).toLowerCase().includes(q))));
       holder.textContent = "";
       holder.appendChild(table(columns, hits.slice(0, shown), opts));
-      count.textContent = fmtInt(Math.min(shown, hits.length)) + " of " + fmtInt(hits.length) + " shown"
-        + (opts.total !== undefined && opts.total > rows.length ? " (first " + fmtInt(rows.length) + " of " + fmtInt(opts.total) + " embedded; full table in " + opts.file + ")" : "");
+      count.textContent = fmtInt(Math.min(shown, hits.length)) + " of " + fmtInt(hits.length)
+        + (hits.length === rows.length ? "" : " matching") + " embedded " + (opts.what || "rows") + " shown";
       if (hits.length > shown) holder.appendChild(more);
     }
     search.addEventListener("input", () => { shown = limit; draw(); });
@@ -310,12 +312,28 @@
     return box;
   }
 
+  // A visible note whenever the page embeds fewer rows than the bundle holds.
+  function truncationNotice(embedded, opts) {
+    if (opts.total === undefined || opts.total <= embedded) return null;
+    const box = el("div", { class: "banner truncated", role: "note" });
+    box.appendChild(el("strong", { text: "Truncated: " }));
+    box.appendChild(el("span", { text: "this report embeds " + fmtInt(embedded) + " of " + fmtInt(opts.total) + " " + (opts.what || "rows")
+      + (opts.selection ? " (" + opts.selection + ")" : "") + ". All " + fmtInt(opts.total) + " are in " + opts.file + " in the bundle." }));
+    const byCode = opts.byCode || {};
+    const cut = Object.keys(byCode).sort().filter((c) => byCode[c].embedded < byCode[c].total);
+    if (cut.length) {
+      box.appendChild(table(["code", "embedded", "total"], cut.map((c) => ({ code: c, embedded: byCode[c].embedded, total: byCode[c].total })),
+        { numeric: ["embedded", "total"] }));
+    }
+    return box;
+  }
+
   function diagnostics(module) {
     const d = DATA.diagnostics[module];
     if (!d || !d.total) return el("p", { class: "muted", text: "No diagnostics." });
     return searchTable(["severity", "code", "seqid", "start", "end", "strand", "gene_id", "transcript_id", "feature", "value", "detail"],
       d.rows, { filters: ["severity", "code"], mono: ["gene_id", "transcript_id"], numeric: ["start", "end"],
-        total: d.total, file: "diagnostics/" + module + ".tsv.gz", what: "diagnostics" });
+        total: d.total, file: "diagnostics/" + module + ".tsv.gz", what: "diagnostics", selection: d.selection, byCode: d.by_code });
   }
 
   function moduleBanner(module) {
@@ -344,7 +362,7 @@
       tile("Genes", one("ann.gene_count")),
       tile("Transcripts", one("ann.transcript_count")),
       tile("Coding transcripts", one("ann.coding_transcript_count")),
-      tile("Complete ORFs", one("cds.orf_complete", "all", "fraction")),
+      tile("Complete ORFs (ORF-eligible models)", one("cds.orf_complete", "all", "fraction")),
       tile("Transcripts with structure errors", one("val.structure_issues", "all", "fraction")),
       textTile("Stop codon in CDS", conv ? conv.value : "–", conv ? conv.status : "not assessed")));
     s.appendChild(el("h3", { text: "Inputs" }));
@@ -409,7 +427,7 @@
     if (seq) {
       s.appendChild(el("h3", { text: "Sequences" }));
       s.appendChild(searchTable(seq.columns, seq.rows, { numeric: seq.columns.filter((c) => c !== "seqid"), mono: ["seqid"],
-        total: seq.total, file: "features/assembly.sequences.tsv.gz", what: "sequences" }));
+        total: seq.total, file: "features/assembly.sequences.tsv.gz", what: "sequences", selection: seq.selection }));
     }
   });
 
@@ -451,13 +469,16 @@
     const banner = moduleBanner("cds_integrity"); if (banner) s.appendChild(banner);
     const conv = DATA.validation.stop_codon_convention;
     s.appendChild(el("div", { class: "grid" },
-      tile("Complete ORFs", one("cds.orf_complete", "all", "fraction")),
+      tile("Complete ORFs (ORF-eligible models)", one("cds.orf_complete", "all", "fraction")),
       tile("Length in frame (3' complete)", one("cds.length_multiple_of_three", "all", "fraction")),
       tile("CDS with ambiguous bases", one("cds.ambiguous_bases", "all", "fraction")),
       textTile("Stop codon in CDS", conv ? conv.value : "–", conv ? conv.status + " (" + fmtInt(conv.evidence.informative_transcripts) + " informative of " +
-        fmtInt(conv.evidence.decidable_transcripts) + " decidable models; " + fmtInt(conv.evidence.no_stop) + " without a stop)" : "")));
+        fmtInt(conv.evidence.decidable_transcripts) + " decidable models; " + fmtInt(conv.evidence.no_stop) + " without a stop"
+        + (conv.evidence.minority_convention ? "; " + fmtInt(conv.evidence.minority_convention_transcripts) + " minority " + conv.evidence.minority_convention : "")
+        + ")" : "")));
     s.appendChild(el("div", { class: "two" },
       catBars("cds.start_codon"), catBars("cds.terminal_stop"), catBars("cds.internal_stop"), catBars("cds.genetic_code"),
+      ...(DEFS["cds.orf_eligibility"] ? [catBars("cds.orf_eligibility")] : []),
       histogram("ann.protein_length")));
     const reasons = DATA.validation.cds_not_assessable || {};
     s.appendChild(el("p", { class: "muted", text: "Not assessable — whole transcript: " + JSON.stringify(reasons.not_assessable_reasons || {})
@@ -466,7 +487,8 @@
     if (ex) {
       s.appendChild(el("h3", { text: "Representative examples (incomplete or not assessable models)" }));
       s.appendChild(searchTable(ex.columns, ex.rows, { filters: ["start_class", "terminal_stop", "internal_stop"], mono: ["transcript_id", "gene_id"],
-        total: ex.total, file: "features/cds_integrity.cds.tsv.gz", what: "transcripts" }));
+        total: ex.total, file: "features/cds_integrity.cds.tsv.gz", what: "incomplete or not assessable transcripts",
+        selection: ex.selection }));
     }
     s.appendChild(el("h3", { text: "CDS diagnostics" }));
     s.appendChild(diagnostics("cds_integrity"));
@@ -476,7 +498,9 @@
     const banner = moduleBanner("gaps"); if (banner) s.appendChild(banner);
     s.appendChild(el("div", { class: "grid" },
       tile("Frameshifting non-intron CDS gaps", one("gap.frameshifting_cds_gaps", "all", "fraction")),
-      tile("3 bp in-frame gaps excising a stop", one("gap.excised_stop_codons", "all", "fraction"))));
+      tile("3 bp in-frame non-intron gaps excising a stop", one("gap.excised_stop_codons", "all", "fraction")),
+      ...(DEFS["spl.coding_intron_excised_stop_codons"]
+        ? [tile("3 bp coding introns excising a stop", one("spl.coding_intron_excised_stop_codons", "all", "fraction"))] : [])));
     s.appendChild(el("div", { class: "two" },
       catBars("gap.category"), histogram("gap.length", { stratum: "category=annotated_intron" }),
       catBars("spl.annotated_intron_motif"), catBars("spl.coding_intron_motif"), catBars("spl.unresolved_gap_motif")));
@@ -488,7 +512,8 @@
     if (ex) {
       s.appendChild(el("h3", { text: "Representative gaps (up to " + ex.per_category + " per category)" }));
       s.appendChild(searchTable(ex.columns, ex.rows, { filters: ["category", "motif"], mono: ["transcript_id", "excised"],
-        numeric: ["start", "end", "length"], total: ex.total, file: "features/gaps.gaps.tsv.gz", what: "gaps" }));
+        numeric: ["start", "end", "length"], total: ex.total, file: "features/gaps.gaps.tsv.gz", what: "gaps",
+        selection: ex.selection || ("up to " + ex.per_category + " per category") }));
     }
     s.appendChild(el("h3", { text: "Gap diagnostics" }));
     s.appendChild(diagnostics("gaps"));

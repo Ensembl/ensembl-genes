@@ -89,6 +89,8 @@ h3 { font-size: 14px; margin: 18px 0 6px; }
 .banner { border-left: 4px solid var(--neutral); background: var(--page); padding: 8px 12px; margin: 8px 0;
   border-radius: 0 6px 6px 0; }
 .banner.failed { border-left-color: var(--critical); }
+.banner.truncated { border-left-color: var(--warning); }
+.banner.truncated table.data { margin-top: 6px; width: auto; }
 table.data { border-collapse: collapse; width: 100%; font-size: 12px; }
 table.data th, table.data td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
 table.data th { color: var(--ink-2); font-weight: 600; position: sticky; top: 0; background: var(--surface); }

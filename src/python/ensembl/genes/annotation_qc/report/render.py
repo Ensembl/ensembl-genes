@@ -13,8 +13,10 @@ with <, > and & escaped, and the page inserts it with textContent: untrusted
 identifiers cannot inject markup.
 
 Large tables are embedded up to a cap (diagnostics: DIAGNOSTIC_CAP rows per
-module; examples: EXAMPLE_CAP); the page states the totals and the bundle file
-holding every row.
+module, most severe first, then file order; examples: EXAMPLE_CAP). Whenever a
+table is cut, the page shows a truncation notice with the number embedded, the
+total, how the embedded rows were chosen, per-code totals for diagnostics, and
+the bundle file holding every row.
 """
 
 from __future__ import annotations
@@ -56,7 +58,22 @@ def _table(frame: pd.DataFrame | None, columns: list[str] | None, cap: int) -> d
     if frame is None:
         return None
     columns = [c for c in (columns or list(frame.columns)) if c in frame.columns]
-    return {"columns": columns, "rows": _records(frame[columns].head(cap)), "total": int(len(frame))}
+    return {"columns": columns, "rows": _records(frame[columns].head(cap)), "total": int(len(frame)),
+            "selection": f"the first {cap:,} rows in file order"}
+
+
+def _diagnostics(frame: pd.DataFrame) -> dict:
+    """Most severe first (stable, so file order within a severity), capped, with per-code totals."""
+    rank = frame["severity"].map({s: i for i, s in enumerate(contract.SEVERITIES)}).fillna(len(contract.SEVERITIES))
+    ordered = frame.iloc[rank.to_numpy().argsort(kind="stable")]
+    embedded = ordered.head(DIAGNOSTIC_CAP)
+    totals, shown = frame["code"].value_counts(), embedded["code"].value_counts()
+    return {
+        "total": int(len(frame)),
+        "rows": _records(embedded),
+        "by_code": {str(c): {"total": int(n), "embedded": int(shown.get(c, 0))} for c, n in sorted(totals.items())},
+        "selection": f"most severe first, then file order, at most {DIAGNOSTIC_CAP:,}",
+    }
 
 
 def load(bundle: Path) -> dict:
@@ -81,7 +98,7 @@ def load(bundle: Path) -> dict:
     for module in MODULES:
         frame = _read(bundle / "diagnostics" / f"{module}.tsv.gz")
         if frame is not None:
-            diagnostics[module] = {"total": int(len(frame)), "rows": _records(frame.head(DIAGNOSTIC_CAP))}
+            diagnostics[module] = _diagnostics(frame)
 
     examples = {}
     cds = _read(bundle / "features" / "cds_integrity.cds.tsv.gz")
@@ -95,6 +112,7 @@ def load(bundle: Path) -> dict:
              "not_assessable_reason", "start_reason", "terminal_reason", "documented_exception"],
             EXAMPLE_CAP,
         )
+        examples["cds"]["selection"] = f"the first {EXAMPLE_CAP:,} in transcript_id order"
     gaps = _read(bundle / "features" / "gaps.gaps.tsv.gz")
     if gaps is not None:
         picked = gaps.groupby("category", sort=True, group_keys=False).head(GAP_EXAMPLES_PER_CATEGORY)
@@ -106,6 +124,7 @@ def load(bundle: Path) -> dict:
         )
         examples["gaps"]["total"] = int(len(gaps))
         examples["gaps"]["per_category"] = GAP_EXAMPLES_PER_CATEGORY
+        examples["gaps"]["selection"] = f"the first {GAP_EXAMPLES_PER_CATEGORY} of each category in coordinate order"
     tables = {}
     sequences = _read(bundle / "features" / "assembly.sequences.tsv.gz")
     if sequences is not None:

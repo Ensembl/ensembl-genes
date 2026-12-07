@@ -75,3 +75,23 @@ def test_report_and_cli_are_outside_analytical_identities():
         assert "cli.py" not in files and "assessment/cli.py" not in files, module
     report = components.report_identity()["source_files"]
     assert "report/templates/report.js" in report
+
+
+def test_truncated_tables_state_embedded_and_total(bundle, monkeypatch):
+    """Diagnostics are embedded most severe first, with per-code totals; examples say how they were chosen."""
+    full = render.load(bundle)
+    module, d = max(full["diagnostics"].items(), key=lambda kv: kv[1]["total"])
+    assert d["total"] > 2 and not any(v["embedded"] < v["total"] for v in d["by_code"].values())
+    monkeypatch.setattr(render, "DIAGNOSTIC_CAP", 2)
+    monkeypatch.setattr(render, "EXAMPLE_CAP", 1)
+    cut = render.load(bundle)["diagnostics"][module]
+    assert cut["total"] == d["total"] and len(cut["rows"]) == 2
+    assert sum(v["total"] for v in cut["by_code"].values()) == d["total"]
+    assert sum(v["embedded"] for v in cut["by_code"].values()) == 2
+    rank = {"error": 0, "warning": 1, "info": 2}
+    assert [rank[r["severity"]] for r in cut["rows"]] == sorted(rank[r["severity"]] for r in d["rows"])[:2]
+    assert "most severe first" in cut["selection"]
+    examples = render.load(bundle)["examples"]
+    assert "transcript_id order" in examples["cds"]["selection"]
+    assert "of each category" in examples["gaps"]["selection"]
+    assert "truncationNotice" in (bundle / "report.html").read_text()
