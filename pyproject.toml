@@ -79,6 +79,7 @@ select_transcriptomic_data = "ensembl.genes.transcriptomic_data.select_transcrip
 annotation-qc = "ensembl.genes.annotation_qc.cli:main"
 parse_agat = "ensembl.genes.annotation_qc.parsers.parse_agat:main"
 parse_interpro = "ensembl.genes.annotation_qc.parsers.interpro:main"
+gff-loader = "ensembl.genes.ensembl_loading.gff_cli:main"
 
 
 [build-system]
