@@ -65,6 +65,7 @@ FIELD_LABELS = {
     "track_level": "Track level",
     "sequencing_platform": "Sequencing platform",
     "tissue": "Tissue",
+    "cell_type": "Cell type",
     "sex": "Sex",
     "biosample": "Biosample",
     "study": "Study",
@@ -187,6 +188,41 @@ def metadata_value(values: Sequence[str]) -> str | list[str] | None:
     return unique[0] if len(unique) == 1 else unique
 
 
+def aggregate_grouping_field(track: dict[str, str]) -> str:
+    """Return the metadata field used to define an aggregate track."""
+
+    raw_metadata = clean(track.get("metadata_json"))
+    grouping_field = ""
+    if raw_metadata:
+        try:
+            parsed = json.loads(raw_metadata)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"invalid metadata_json for aggregate {track.get('entity_id', '')}"
+            ) from exc
+        if isinstance(parsed, dict):
+            grouping_field = clean(parsed.get("grouping_field"))
+    grouping_field = grouping_field or clean(track.get("aggregate_type"))
+    if not grouping_field and clean(track.get("entity_type")) != "run":
+        grouping_field = "tissue"
+    aliases = {"anatomy": "tissue", "organism_part": "tissue"}
+    grouping_field = aliases.get(grouping_field, grouping_field)
+    if grouping_field not in FIELD_LABELS:
+        raise ValueError(
+            f"unsupported aggregate grouping field {grouping_field!r} for "
+            f"{track.get('entity_id', '')}"
+        )
+    return grouping_field
+
+
+def aggregate_grouping_value(track: dict[str, str]) -> str:
+    """Return a display value for the aggregate's grouping label."""
+
+    raw = clean(track.get("aggregate_label")) or clean(track.get("entity_id"))
+    display = re.sub(r"[_-]+", " ", raw)
+    return display[:1].upper() + display[1:]
+
+
 def open_sqlite_uri(metadata_uri: str) -> sqlite3.Connection | None:
     """Open a SQLite metadata URI used by local tests and dry runs."""
 
@@ -286,11 +322,14 @@ def metadata_for_track(
     source_rows = [metadata[run] for run in source_runs if run in metadata]
     missing_runs = [run for run in source_runs if run not in metadata]
     fields: dict[str, dict[str, object]] = {}
+    is_aggregate = clean(track.get("entity_type")) != "run"
+    aggregate_field = aggregate_grouping_field(track) if is_aggregate else ""
     all_fields = tuple(
         dict.fromkeys(
             ("track_type", "track_level")
             + tuple(core_fields)
             + tuple(extra_fields)
+            + ((aggregate_field,) if aggregate_field else ())
         )
     )
     for field in all_fields:
@@ -300,6 +339,11 @@ def metadata_for_track(
         elif field == "track_level":
             level = "Run" if clean(track.get("entity_type")) == "run" else "Aggregate"
             values = [level]
+            filter_type = "core"
+        elif is_aggregate:
+            if field != aggregate_field:
+                continue
+            values = [aggregate_grouping_value(track)]
             filter_type = "core"
         else:
             values = [clean(row.get(field)) for row in source_rows]
