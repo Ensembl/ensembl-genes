@@ -1212,6 +1212,147 @@
     "pyranges1": "1.4.5",
     "python": "3.13.13"
    }
+  },
+  {
+   "build_id": "30b548d-py3.13-bundle",
+   "commit": "30b548d9b84f3cb8bff588cdac4dff25f59ba3b8",
+   "component": "bundle",
+   "definition_version": "2026-12.2",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 30b548d9b84f3cb8bff588cdac4dff25f59ba3b8",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 30b548d: 469 passed, 6 skipped (opt-in real-data tests), Python 3.13; 36 evidence tests (test_evidence_registration.py)",
+     "type": "tests"
+    },
+    {
+     "detail": "14 M2.0b bundles compared with the M1 closure bundles (milestone1_20261207/closure; D0 x4, zt_reference, zt_ensembl_anno_vs_reference, cat_utr_project_gtf, cat_reference without evidence, and the same zt/cat inputs with evidence): every checksummed M1 output byte-identical, validation.json differing only in bundle_schema_version, six module records and fingerprints equal (milestone2_20261208/m2_0b/regression/closure_comparison.tsv)",
+     "type": "regression"
+    },
+    {
+     "detail": "Z. tritici reference with the STAR and miniprot manifests assessed twice: manifest.json and all 26 checksummed outputs byte-identical (m2_0b/with_evidence/real_data/zt_reference_star_miniprot*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "M2.0b bundles recording this fingerprint: no_evidence/d0_synthetic/cds_only, no_evidence/d0_synthetic/gff3_no_reference_scoped, no_evidence/d0_synthetic/gff3_with_reference, no_evidence/d0_synthetic/gtf, no_evidence/real_data/cat_reference, no_evidence/real_data/cat_utr_project_gtf, no_evidence/real_data/zt_ensembl_anno_vs_reference, no_evidence/real_data/zt_reference, with_evidence/d0_synthetic/gff3_synthetic_evidence, with_evidence/d0_synthetic/gtf_synthetic_evidence, with_evidence/real_data/cat_reference_shared_evidence, with_evidence/real_data/cat_utr_project_gtf_evidence, with_evidence/real_data/zt_ensembl_anno_star, with_evidence/real_data/zt_ensembl_anno_star_miniprot, with_evidence/real_data/zt_reference_star_miniprot, with_evidence/real_data/zt_reference_star_miniprot_repeat",
+     "manifests_sha256": {
+      "no_evidence/d0_synthetic/cds_only": "dcb58b74e90a00428a133a242b08d731c839971550e2757e604f93029dd485e0",
+      "no_evidence/d0_synthetic/gff3_no_reference_scoped": "0a9f1a2214c16ee050e75a391279ddc9486493dec6b16406bd8253126207b1cd",
+      "no_evidence/d0_synthetic/gff3_with_reference": "79f1a56a86a96292fade360782b9c9069f2538a7f89aea7e28172ffbae68dbd5",
+      "no_evidence/d0_synthetic/gtf": "6cc20661975b760b417b1083b867cfe54965e6a82747a094ce3540dc4bfd7930",
+      "no_evidence/real_data/cat_reference": "4998573d11fe7989baa430c1628737688c23d3a99b3b844dc0190eacd7ef2e60",
+      "no_evidence/real_data/cat_utr_project_gtf": "608bd9ae62b4d8c16a6007428d15a0f37bf9556c88c60805f312cda43bdc2b5b",
+      "no_evidence/real_data/zt_ensembl_anno_vs_reference": "aa3ddd18135201f726c85417e87cf0b30e45d40dc6ce72e73a7f03f626b477bb",
+      "no_evidence/real_data/zt_reference": "c212aa1c82cf2e943c90dd8265feb8ec6a1fdaa1cb4c9c896391cc4eb172264d",
+      "with_evidence/d0_synthetic/gff3_synthetic_evidence": "476fd03b9798c1069910bf7d992a69fabb611910e220653d4aa13471d1914230",
+      "with_evidence/d0_synthetic/gtf_synthetic_evidence": "d2c39ea891e7d3530146e4688444ec6aeaf595ae1f60c13aab7a51b58dd63256",
+      "with_evidence/real_data/cat_reference_shared_evidence": "0d95fb8087ff48266b67b5132f6ff5d3da5f9967dbacfe9d41a06dd188943ce5",
+      "with_evidence/real_data/cat_utr_project_gtf_evidence": "54760ff3fe24889f8e11953e41ee475fe1ce4178360f198a0d05a89dda8cbabd",
+      "with_evidence/real_data/zt_ensembl_anno_star": "5591d68eee30b7008d3f64c6e041b6dcfab263b47b1ffc92addcca82d9ffb996",
+      "with_evidence/real_data/zt_ensembl_anno_star_miniprot": "4a03a98c6671c580534ec77cbd6808689ee70b9b71e78f4c263336852fce700b",
+      "with_evidence/real_data/zt_reference_star_miniprot": "0b884fe3068d9cca0094f9a61fb9f5ece978f83bbd5356a7381a37a7de08a560",
+      "with_evidence/real_data/zt_reference_star_miniprot_repeat": "0b884fe3068d9cca0094f9a61fb9f5ece978f83bbd5356a7381a37a7de08a560"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "dbbf7cd7913ccc7d2752ccfbf10aae0a25ebdaad8628e91a3d0345869920ca0b",
+   "notes": "Unified annotation QC M2.0b: bundle writer (schema 1.1: optional evidence registration; M1 outputs unchanged).",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/assembly.py": "08a9572d8d32626321a5a3f689dca12622d00f98218d923f04945350b0264147",
+    "assessment/cds_integrity.py": "9b0b3edcb4c933a42fbeb3b94e67a56e7059772899864c0767d3c24b78fa3b3d",
+    "assessment/components.py": "505174f66e9f484d18ab5f8d5068098b0a71466b842c0c083b5eac12cdf9b86d",
+    "assessment/composition.py": "4323d174cfcd94a3ad045e63b606c82cbd42d4ac5f109eef4df49fa1832b5ec5",
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/evidence_manifest.schema.json": "c409eb6172040670288109f3cd02e790a3408feb32e061cbd3a43199e467e624",
+    "assessment/data/evidence_spec.json": "47362e09e9de4d2809f19b3687bb16c9f6cd9fead3a39f27293199c5146a565f",
+    "assessment/data/metric_spec.json": "7ea1d9f81f011d97f3b7a3884b2aa9ab25609bb0fd96763cd9c0d9cbd3196a39",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/evidence/manifest.py": "a082a49b792768e914a0520315c61324cb24d56e3d35e6dfbeceb95c4f188b03",
+    "assessment/evidence/registration.py": "a9b8a805e4727c386fd8b8fe569b8818b2284a1080cadc589c55ff99842a9189",
+    "assessment/gaps.py": "b35e1aba37cd0aa7b9298fbea097fec460e9e2175927ac1e0ce40bc1f2c3cc7c",
+    "assessment/genome.py": "0ba0e611b7d3a04f069d36362daa9893be333ce8c496b2831c1d59ac126c5ae1",
+    "assessment/model.py": "7ea196e7d7c2e59b234ac96a104fed7949a5da59a1fdc31f63eb1c596a86f0d5",
+    "assessment/reference.py": "43e9549179bcdc5f03b99b7088dbd61a255f5bc635745bf439200d32203d5a42",
+    "assessment/runner.py": "9f7b7bcafd7a87f0444c73df0343ce1debb8932f04b60670f86050eb5285d044",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "assessment/validity.py": "5115c09844bcdee131046d007669ce58e93b782296a593753e3f4c2b594a63ac",
+    "benchmark/contract_reader.py": "ca460fc518eef3cd539c7dd1cf3789d64befc9a6fd9b58fc6d9b8af7c0db514a",
+    "benchmark/registry.py": "3385fcb5d30fd3fb28261d9ae7ba5c359f4d97ef90eec294b56ffdfe685f2624",
+    "identity.py": "33a07ce0653c404bdea083092b0f62729521b41a9bbfe68eae84ec1b1afd6e3b",
+    "metrics/events.py": "278ef25ed51d6315fc8e0a5f45ec5d1fc4ee208df8aaf1a63a39fb7bf90a9b0d",
+    "metrics/pairwise/classify.py": "c197689f9567e45db944fde7787b45138c59085c53b12ea237f12489395f9446",
+    "metrics/pairwise/contract.py": "86c64bd997f6f491fa104b2d697737268e1d07cb53563d402618df09bc316290",
+    "metrics/pairwise/matching.py": "1d3e8e11a14888712942a18d0610fdf38ad6c8c0de312e857bef6db7d5b41a15",
+    "metrics/pairwise/splice.py": "747b4d78629253a4c0429d7e2cbc106c584e742cbbeebf0fb8eb89c49d3917cf",
+    "metrics/pairwise/stop_codons.py": "84217501ad1db51680a7bcbabfef099e186a463a7aa44772367d92e11eef618a",
+    "metrics/pairwise/summary.py": "56f35a173e7d1e57a6128b63efe6495f9338042d228d4d973f2a1ed983adc2d3",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "biopython": "1.88",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "30b548d-py3.13-evidence_registration",
+   "commit": "30b548d9b84f3cb8bff588cdac4dff25f59ba3b8",
+   "component": "evidence_registration",
+   "definition_version": "2026-12.e1",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 30b548d9b84f3cb8bff588cdac4dff25f59ba3b8",
+     "type": "git_objects"
+    },
+    {
+     "detail": "full tests/annotation_qc at 30b548d: 469 passed, 6 skipped (opt-in real-data tests), Python 3.13; 36 evidence tests (test_evidence_registration.py)",
+     "type": "tests"
+    },
+    {
+     "detail": "14 M2.0b bundles compared with the M1 closure bundles (milestone1_20261207/closure; D0 x4, zt_reference, zt_ensembl_anno_vs_reference, cat_utr_project_gtf, cat_reference without evidence, and the same zt/cat inputs with evidence): every checksummed M1 output byte-identical, validation.json differing only in bundle_schema_version, six module records and fingerprints equal (milestone2_20261208/m2_0b/regression/closure_comparison.tsv)",
+     "type": "regression"
+    },
+    {
+     "detail": "Z. tritici reference with the STAR and miniprot manifests assessed twice: manifest.json and all 26 checksummed outputs byte-identical (m2_0b/with_evidence/real_data/zt_reference_star_miniprot*)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "M2.0b bundles recording this fingerprint: with_evidence/d0_synthetic/gff3_synthetic_evidence, with_evidence/d0_synthetic/gtf_synthetic_evidence, with_evidence/real_data/cat_reference_shared_evidence, with_evidence/real_data/cat_utr_project_gtf_evidence, with_evidence/real_data/zt_ensembl_anno_star, with_evidence/real_data/zt_ensembl_anno_star_miniprot, with_evidence/real_data/zt_reference_star_miniprot, with_evidence/real_data/zt_reference_star_miniprot_repeat",
+     "manifests_sha256": {
+      "with_evidence/d0_synthetic/gff3_synthetic_evidence": "476fd03b9798c1069910bf7d992a69fabb611910e220653d4aa13471d1914230",
+      "with_evidence/d0_synthetic/gtf_synthetic_evidence": "d2c39ea891e7d3530146e4688444ec6aeaf595ae1f60c13aab7a51b58dd63256",
+      "with_evidence/real_data/cat_reference_shared_evidence": "0d95fb8087ff48266b67b5132f6ff5d3da5f9967dbacfe9d41a06dd188943ce5",
+      "with_evidence/real_data/cat_utr_project_gtf_evidence": "54760ff3fe24889f8e11953e41ee475fe1ce4178360f198a0d05a89dda8cbabd",
+      "with_evidence/real_data/zt_ensembl_anno_star": "5591d68eee30b7008d3f64c6e041b6dcfab263b47b1ffc92addcca82d9ffb996",
+      "with_evidence/real_data/zt_ensembl_anno_star_miniprot": "4a03a98c6671c580534ec77cbd6808689ee70b9b71e78f4c263336852fce700b",
+      "with_evidence/real_data/zt_reference_star_miniprot": "0b884fe3068d9cca0094f9a61fb9f5ece978f83bbd5356a7381a37a7de08a560",
+      "with_evidence/real_data/zt_reference_star_miniprot_repeat": "0b884fe3068d9cca0094f9a61fb9f5ece978f83bbd5356a7381a37a7de08a560"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "679dafc9b43e2b38f8eff9741d08ca030ff0770a703a559ed774e5b61c7f59ff",
+   "notes": "Unified annotation QC M2.0b: evidence manifests and source registration (file identity only; no evidence content read).",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/evidence_manifest.schema.json": "c409eb6172040670288109f3cd02e790a3408feb32e061cbd3a43199e467e624",
+    "assessment/data/evidence_spec.json": "47362e09e9de4d2809f19b3687bb16c9f6cd9fead3a39f27293199c5146a565f",
+    "assessment/evidence/manifest.py": "a082a49b792768e914a0520315c61324cb24d56e3d35e6dfbeceb95c4f188b03",
+    "assessment/evidence/registration.py": "a9b8a805e4727c386fd8b8fe569b8818b2284a1080cadc589c55ff99842a9189"
+   },
+   "versions": {
+    "pandas": "3.0.6",
+    "python": "3.13.13"
+   }
   }
  ],
  "description": "Comparator builds identified by (fingerprint scheme, fingerprint). Generated with annotation-qc benchmark register-build; every file hash checked against the git objects of the commit.",
