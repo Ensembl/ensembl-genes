@@ -174,7 +174,7 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     assert metadata["Track level"] == {"value": "Run", "filter_type": "core"}
     assert metadata["Tissue"]["value"] == "Ovary"
     assert "Sex" not in metadata
-    assert metadata["Strain"]["filter_type"] == "extra"
+    assert "Strain" not in metadata
     assert record["track_metadata_payload"]["display_label"] == "RUN1 - Coverage forward"
 
 

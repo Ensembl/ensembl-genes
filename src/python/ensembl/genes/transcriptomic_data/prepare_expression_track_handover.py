@@ -39,8 +39,6 @@ DEFAULT_CORE_FIELDS = (
 DEFAULT_EXTRA_FIELDS = (
     "biosample",
     "study",
-    "strain",
-    "cell_line",
     "library_selection",
 )
 ALLOWED_FIELDS = frozenset(DEFAULT_CORE_FIELDS + DEFAULT_EXTRA_FIELDS)

@@ -53,6 +53,8 @@ MISSING_VALUES = frozenset(
         "not collected",
         "not applicable",
         "unknown",
+        "not specified",
+        "not defined",
     }
 )
 
@@ -71,6 +73,12 @@ EXPLICIT_VALUES: dict[str, dict[str, str]] = {
         "ipecj2": "IPEC-J2",
         "ipec-j2": "IPEC-J2",
     },
+    "tissue": {
+        "articular cartilage": "Articular cartilage",
+        "temporomandibular joint": "Temporomandibular joint",
+        "whole animal": "Whole animal",
+        "whole blood": "Whole blood",
+    },
     "library_selection": {
         "cdna": "cDNA",
         "polya": "PolyA",
@@ -78,6 +86,13 @@ EXPLICIT_VALUES: dict[str, dict[str, str]] = {
         "random": "RANDOM",
         "random pcr": "RANDOM PCR",
         "rt-pcr": "RT-PCR",
+        "pcr": "PCR",
+        "mda": "MDA",
+        "inverse rrna": "Inverse rRNA",
+        "inverse rrna selection": "Inverse rRNA selection",
+        "size fractionation": "Size fractionation",
+        "cdna_randompriming": "cDNA random priming",
+        "other": "Other",
     },
 }
 
