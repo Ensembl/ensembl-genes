@@ -14,8 +14,11 @@ Inheritance, per manifest (never across manifests):
      (annotation-level sources only);
   2. `defaults` (any source field except id, path, sha256 and selection);
   3. the source's own fields.
-Objects merge one level deep (the later key wins); lists and scalars replace,
-except `limitations`, which are concatenated (earlier first, duplicates once).
+Identity objects (`assembly`, `annotation`, `protein_database`) are replaced as
+a whole: a source that declares its own assembly never inherits another
+assembly's FASTA checksum. Other objects merge one level deep (the later key
+wins); lists and scalars replace, except `limitations`, which are concatenated
+(earlier first, duplicates once).
 
 Paths: '~' is expanded, then a relative path is resolved against the directory
 of the manifest that declares it. Resolved paths go to run_info.json only.
@@ -38,6 +41,7 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 SCHEMA_PATH = DATA_DIR / "evidence_manifest.schema.json"
 SPEC_PATH = DATA_DIR / "evidence_spec.json"
 NOT_INHERITED = ("id", "path", "sha256", "selection")
+REPLACED_WHOLE = ("assembly", "annotation", "protein_database")  # identities: never partially merged
 
 
 class ManifestError(ValueError):
@@ -141,7 +145,7 @@ def _merge(base: dict, over: dict) -> dict:
     for key, value in over.items():
         if key == "limitations" and isinstance(out.get(key), list) and isinstance(value, list):
             out[key] = list(dict.fromkeys(out[key] + value))
-        elif isinstance(value, dict) and isinstance(out.get(key), dict):
+        elif isinstance(value, dict) and isinstance(out.get(key), dict) and key not in REPLACED_WHOLE:
             out[key] = {**out[key], **copy.deepcopy(value)}
         else:
             out[key] = copy.deepcopy(value)

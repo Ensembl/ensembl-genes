@@ -77,6 +77,21 @@ def test_valid_manifest_defaults_and_inheritance(tmp_path):
     assert loaded.manifests[0]["sources"] == 2 and loaded.manifests[0]["sha256"] == _sha(path)
 
 
+def test_identity_objects_are_replaced_not_merged(tmp_path):
+    # a source declaring another assembly must not inherit the manifest's FASTA checksum
+    path = _manifest(tmp_path, [
+        {"id": "own", "type": "protein_alignment", "format": "miniprot_gff3", "path": "x",
+         "assembly": {"accession": "GCA_2"}, "protein_database": {"name": "db2"}},
+        {"id": "inherits", "type": "protein_alignment", "format": "miniprot_gff3", "path": "x"},
+    ], assembly={"accession": "GCA_1", "fasta": {"sha256": "a" * 64}},
+       defaults={"protein_database": {"name": "db1", "release": "r1"}, "software": {"name": "miniprot", "version": "1"}})
+    srcs = {s.id: s.record for s in manifest.load([path]).sources}
+    assert srcs["own"]["assembly"] == {"accession": "GCA_2"}
+    assert srcs["own"]["protein_database"] == {"name": "db2"}
+    assert srcs["inherits"]["assembly"] == {"accession": "GCA_1", "fasta": {"sha256": "a" * 64}}
+    assert srcs["inherits"]["protein_database"] == {"name": "db1", "release": "r1"}
+
+
 def test_relative_paths_resolve_against_the_manifest_and_home_is_expanded(tmp_path, monkeypatch):
     target = _sj(tmp_path / "data" / "sub", "a.sj.tab")
     home = tmp_path / "home"

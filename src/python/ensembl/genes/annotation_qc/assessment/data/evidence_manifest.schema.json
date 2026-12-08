@@ -26,7 +26,7 @@
   },
   "defaults": {
    "type": "object",
-   "description": "Any source field except id, path, sha256 and selection; applied to every source of this manifest. Objects merge one level deep (the source's keys win); lists and scalars set on the source replace the default, except limitations, which are concatenated (defaults first)."
+   "description": "Any source field except id, path, sha256 and selection; applied to every source of this manifest. The identity objects assembly, annotation and protein_database are replaced as a whole; other objects merge one level deep (the source's keys win); lists and scalars set on the source replace the default, except limitations, which are concatenated (defaults first)."
   },
   "sources": {
    "type": "array",
