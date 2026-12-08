@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+import pytest
 import sqlite3
 from pathlib import Path
 
@@ -217,8 +218,8 @@ def test_aggregate_display_label_and_track_level() -> None:
     }
 
 
-def test_aggregate_metadata_uses_manifest_grouping_field() -> None:
-    """Aggregate metadata should contain only its declared grouping field."""
+def test_builder_rejects_non_tissue_aggregate_grouping() -> None:
+    """The handover contract permits tissue aggregates only."""
 
     options = handover.build_options(
         "Cygnus atratus",
@@ -227,39 +228,23 @@ def test_aggregate_metadata_uses_manifest_grouping_field() -> None:
         "genebuild",
         "tester",
     )
-    record, missing = handover.make_record(
-        {
-            "gca_accession": "GCA_000000001.1",
-            "entity_id": "cell_type_endothelial",
-            "entity_type": "global",
-            "track_type": "coverage_forward",
-            "track_path": "/tracks/endothelial.bw",
-            "status": "complete",
-            "aggregate_label": "Endothelial phenotype",
-            "metadata_json": json.dumps({"grouping_field": "cell_type"}),
-            "source_entity_ids": "RUN1,RUN2",
-        },
-        {
-            "RUN1": {
-                "run_accession": "RUN1",
-                "tissue": "Heart",
-                "sequencing_platform": "ILLUMINA",
+    with pytest.raises(ValueError, match="must be 'tissue'"):
+        handover.make_record(
+            {
+                "gca_accession": "GCA_000000001.1",
+                "entity_id": "cell_type_endothelial",
+                "entity_type": "global",
+                "track_type": "coverage_forward",
+                "track_path": "/tracks/endothelial.bw",
+                "status": "complete",
+                "aggregate_label": "Endothelial phenotype",
+                "metadata_json": json.dumps({"grouping_field": "cell_type"}),
+                "source_entity_ids": "RUN1,RUN2",
             },
-            "RUN2": {
-                "run_accession": "RUN2",
-                "tissue": "Lung",
-                "sequencing_platform": "ILLUMINA",
-            },
-        },
-        "assembly-uuid",
-        options,
-    )
-    assert missing == []
-    assert record["track_metadata_payload"]["metadata"] == {
-        "Track type": {"value": "Coverage forward", "filter_type": "core"},
-        "Track level": {"value": "Aggregate", "filter_type": "core"},
-        "Cell type": {"value": "Endothelial phenotype", "filter_type": "core"},
-    }
+            {"RUN1": {"run_accession": "RUN1"}},
+            "assembly-uuid",
+            options,
+        )
 
 
 def test_builder_rejects_non_live_assembly(tmp_path: Path) -> None:

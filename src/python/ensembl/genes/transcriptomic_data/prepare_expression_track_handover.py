@@ -65,7 +65,6 @@ FIELD_LABELS = {
     "track_level": "Track level",
     "sequencing_platform": "Sequencing platform",
     "tissue": "Tissue",
-    "cell_type": "Cell type",
     "sex": "Sex",
     "biosample": "Biosample",
     "study": "Study",
@@ -207,12 +206,12 @@ def aggregate_grouping_field(track: dict[str, str]) -> str:
         grouping_field = "tissue"
     aliases = {"anatomy": "tissue", "organism_part": "tissue"}
     grouping_field = aliases.get(grouping_field, grouping_field)
-    if grouping_field not in FIELD_LABELS:
+    if grouping_field != "tissue":
         raise ValueError(
-            f"unsupported aggregate grouping field {grouping_field!r} for "
+            f"aggregate grouping field must be 'tissue', got {grouping_field!r} for "
             f"{track.get('entity_id', '')}"
         )
-    return grouping_field
+    return "tissue"
 
 
 def aggregate_grouping_value(track: dict[str, str]) -> str:
