@@ -1,0 +1,381 @@
+{
+ "spec_id": "annotation_qc.evidence",
+ "definition_version": "2026-12.e1",
+ "manifest_schema": "evidence_manifest/1.0",
+ "scope": "Common evidence input and source registration only. No evidence content is read, no compatibility with the assembly or annotation is established from content, and no support metric is defined in this version.",
+ "types": {
+  "protein_alignment": {
+   "level": "assembly",
+   "formats": [
+    "miniprot_gff3",
+    "miniprot_paf"
+   ],
+   "interpretation_critical": [
+    "protein_database.name",
+    "protein_database.target_species_excluded",
+    "generation"
+   ]
+  },
+  "splice_junctions": {
+   "level": "assembly",
+   "formats": [
+    "star_sj",
+    "junction_bed"
+   ],
+   "interpretation_critical": [
+    "generation"
+   ]
+  },
+  "rnaseq_coverage": {
+   "level": "assembly",
+   "formats": [
+    "bigwig"
+   ],
+   "interpretation_critical": [
+    "track.strand",
+    "track.scaling",
+    "library.strandedness",
+    "generation"
+   ]
+  },
+  "transcript_models": {
+   "level": "assembly",
+   "formats": [
+    "gtf",
+    "gff3",
+    "bed12"
+   ],
+   "interpretation_critical": [
+    "library.technology",
+    "generation"
+   ]
+  },
+  "protein_hits": {
+   "level": "annotation",
+   "formats": [
+    "diamond_tsv"
+   ],
+   "interpretation_critical": [
+    "annotation_identity",
+    "protein_database.name",
+    "protein_database.target_species_excluded",
+    "generation"
+   ]
+  },
+  "busco": {
+   "level": "annotation",
+   "formats": [
+    "busco_dir",
+    "busco_full_table"
+   ],
+   "interpretation_critical": [
+    "annotation_identity",
+    "protein_database.lineage"
+   ]
+  },
+  "omark": {
+   "level": "annotation",
+   "formats": [
+    "omark_dir"
+   ],
+   "interpretation_critical": [
+    "annotation_identity",
+    "protein_database.omamer_database"
+   ]
+  },
+  "utr_assessment": {
+   "level": "annotation",
+   "formats": [
+    "utr_qc_tsv",
+    "utr_qc_sqlite"
+   ],
+   "interpretation_critical": [
+    "annotation_identity",
+    "software.version|software.commit"
+   ]
+  },
+  "gene_confidence": {
+   "level": "annotation",
+   "formats": [
+    "gene_confidence_tsv"
+   ],
+   "interpretation_critical": [
+    "annotation_identity",
+    "software.version|software.commit"
+   ]
+  }
+ },
+ "formats": {
+  "miniprot_gff3": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "one_based_inclusive",
+   "reader": "not_implemented"
+  },
+  "miniprot_paf": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "zero_based_half_open",
+   "reader": "deferred (E5)"
+  },
+  "star_sj": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "one_based_inclusive_intron",
+   "reader": "not_implemented"
+  },
+  "junction_bed": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "zero_based_half_open",
+   "reader": "not_implemented"
+  },
+  "bigwig": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "zero_based_half_open",
+   "reader": "not_implemented"
+  },
+  "gtf": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "one_based_inclusive",
+   "reader": "not_implemented"
+  },
+  "gff3": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "one_based_inclusive",
+   "reader": "not_implemented"
+  },
+  "bed12": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "zero_based_half_open",
+   "reader": "not_implemented"
+  },
+  "diamond_tsv": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "not_applicable",
+   "reader": "not_implemented"
+  },
+  "busco_dir": {
+   "kind": "directory",
+   "container": false,
+   "coordinate_convention": "not_applicable",
+   "reader": "not_implemented"
+  },
+  "busco_full_table": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "one_based_inclusive",
+   "reader": "not_implemented"
+  },
+  "omark_dir": {
+   "kind": "directory",
+   "container": false,
+   "coordinate_convention": "not_applicable",
+   "reader": "not_implemented"
+  },
+  "utr_qc_tsv": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "one_based_inclusive",
+   "reader": "deferred (E9)"
+  },
+  "utr_qc_sqlite": {
+   "kind": "file",
+   "container": true,
+   "coordinate_convention": "one_based_inclusive",
+   "reader": "deferred (E9)"
+  },
+  "gene_confidence_tsv": {
+   "kind": "file",
+   "container": false,
+   "coordinate_convention": "not_applicable",
+   "reader": "not_implemented"
+  }
+ },
+ "reserved_ids": [
+  "all",
+  "none",
+  "assembly",
+  "annotation",
+  "genome",
+  "reference",
+  "evidence"
+ ],
+ "reserved_id_prefixes": [
+  "pooled_"
+ ],
+ "metadata_classes": {
+  "required": {
+   "fields": [
+    "id",
+    "type",
+    "format",
+    "path",
+    "selection.run_id (container formats only)"
+   ],
+   "if_missing": "manifest error: the run stops before any computation"
+  },
+  "observed": {
+   "fields": [
+    "bytes",
+    "sha256 (file) or directory-tree digest",
+    "path kind",
+    "readability",
+    "duplicate content"
+   ],
+   "if_missing": "always computed at registration, never taken from the manifest"
+  },
+  "interpretation_critical": {
+   "fields": "per type: types.<type>.interpretation_critical ('a|b' = either; 'annotation_identity' = annotation.sha256 or annotation.protein_set.sha256; 'generation' = generation.used_to_build or generation.default_relation)",
+   "if_missing": "recorded in sources.tsv missing_critical; the source is still registered; metrics that depend on the field will be not_available (missing_metadata:<field>) once they exist"
+  },
+  "desirable": {
+   "fields": [
+    "sha256",
+    "assembly.*",
+    "sample.*",
+    "library.*",
+    "software.*",
+    "protein_database.* (other than critical)",
+    "detection_limits",
+    "material_group",
+    "derived_from",
+    "provenance.*",
+    "limitations",
+    "notes"
+   ],
+   "if_missing": "limitation code in sources.tsv limitations_derived; nothing withheld"
+  }
+ },
+ "derived_limitations": {
+  "checksum_not_supplied": "no sha256 declared",
+  "assembly_not_declared": "assembly-level source without assembly.accession or assembly.fasta.sha256",
+  "software_version_unknown": "neither software.version nor software.commit declared",
+  "parameters_unknown": "software.parameters not declared",
+  "sample_metadata_missing": "read-based source (splice_junctions, rnaseq_coverage, transcript_models) without sample_id, run_accession or library_id",
+  "strandedness_unknown": "read-based source with library.strandedness absent or unknown",
+  "provenance_unverified": "provenance.status absent or unverified",
+  "generation_relationship_unknown": "no generation.used_to_build and no generation.default_relation",
+  "protein_database_composition_unknown": "protein database without sha256 or n_sequences",
+  "derived_from_other_source": "derived_from declared",
+  "duplicate_content": "identical observed content to another source of the run (sources.tsv duplicate_of)",
+  "empty_file": "observed size 0 (or a directory without files)",
+  "format_reader_not_implemented": "no content reader exists for the format yet: content and compatibility checks are not_performed"
+ },
+ "limitation_codes": [
+  "checksum_not_supplied",
+  "assembly_not_declared",
+  "assembly_matched_by_names_and_lengths",
+  "partial_sequence_coverage",
+  "strandedness_unknown",
+  "strandedness_unverified",
+  "software_version_unknown",
+  "parameters_unknown",
+  "sample_metadata_missing",
+  "non_reference_strain",
+  "generation_relationship_unknown",
+  "used_to_build_annotation",
+  "protein_database_composition_unknown",
+  "target_species_not_excluded",
+  "low_content",
+  "provenance_unverified",
+  "produced_by_uncommitted_code",
+  "mutable_container",
+  "derived_from_other_source",
+  "merged_without_per_sample_identity",
+  "coverage_scaling_unknown",
+  "duplicate_content",
+  "empty_file",
+  "format_reader_not_implemented"
+ ],
+ "vocabularies": {
+  "registration_status": {
+   "registered": "file found, readable, size and SHA-256 observed, declared checksum (if any) matched",
+   "failed": "file missing, unreadable, of the wrong kind, or its SHA-256 differs from the declared one"
+  },
+  "processing_state": {
+   "declared": "listed in a manifest; registration not attempted",
+   "registration_failed": "registration attempted and failed",
+   "registered": "file identity observed; contents NOT read, parsed or validated",
+   "read": "contents parsed by a format reader (later milestones)",
+   "compatibility_checked": "content compatibility with the assembly/annotation established (later milestones)",
+   "assessed": "support metrics computed (later milestones)"
+  },
+  "usability": {
+   "not_determined": "registered only: whether the contents can be used is unknown",
+   "unusable": "cannot be used (registration failed, or empty)",
+   "usable": "reserved for later milestones (after reading and compatibility checks)",
+   "usable_with_limitations": "reserved for later milestones",
+   "incompatible": "reserved for later milestones"
+  },
+  "declared_checksum": {
+   "matched": "observed SHA-256 equals the declared one (file identity only; says nothing about content validity)",
+   "mismatch": "observed SHA-256 differs: registration failed",
+   "not_declared": "no checksum declared",
+   "not_computed": "file could not be read"
+  },
+  "check_stage": [
+   "registration",
+   "content",
+   "assembly"
+  ],
+  "check_result": {
+   "pass": "check performed and passed",
+   "fail": "check performed and failed",
+   "warn": "check performed; a difference that does not by itself make the source unusable",
+   "not_declared": "nothing declared to check against",
+   "not_performed": "check exists but was not performed (reason in detail)",
+   "not_applicable": "check does not apply to this source"
+  },
+  "relation": [
+   "yes",
+   "no",
+   "probable",
+   "unknown"
+  ],
+  "generation_independence": {
+   "independent": "declared relation no",
+   "circular": "declared relation yes or probable",
+   "unknown": "relation unknown or not declared: never presented as independent (E14)"
+  },
+  "annotation_identity_declared": {
+   "identical": "declared annotation (or protein set) SHA-256 equals the assessed annotation's",
+   "different": "declared SHA-256 differs",
+   "name_only": "only a file name declared, and it equals the assessed annotation's",
+   "name_differs": "only a file name declared, and it differs",
+   "not_declared": "no annotation declared",
+   "not_applicable": "assembly-level source"
+  },
+  "attachment": {
+   "not_determined": "content compatibility with the annotation not checked (no reader)",
+   "not_applicable": "assembly-level source"
+  },
+  "material_group_basis": [
+   "own",
+   "declared",
+   "shared_library_id",
+   "shared_run_accession",
+   "duplicate_content"
+  ]
+ },
+ "policy": {
+  "relation_to_independence": {
+   "no": "independent",
+   "yes": "circular",
+   "probable": "circular",
+   "unknown": "unknown"
+  },
+  "unknown_relation_counts_as_independent": false,
+  "relation_matching": "generation.used_to_build by annotation SHA-256, then by file name; else default_relation; else unknown",
+  "material_groups": "union of declared material_group, shared sample.library_id, shared sample.run_accession and identical content",
+  "derived_sources": "a derived source belongs to its own material group but never adds a line of evidence; it is reported beside its parents",
+  "duplicate_content": "kept and registered, marked duplicate_of the first source (by id) with the same content; never counted twice",
+  "low_content": "kept with their limitations (E7); thresholds deferred to the type modules",
+  "registration_never_implies_usability": true
+ }
+}

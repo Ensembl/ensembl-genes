@@ -1,0 +1,472 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "evidence_manifest/1.0",
+ "title": "Unified annotation QC: optional evidence manifest",
+ "description": "One manifest lists one or more evidence sources; several manifests may be given to one run (they share one id space). Required per source: id, type, format, path (plus selection.run_id for container formats). Every other field is interpretation-critical or desirable (evidence_spec.json metadata_classes); a missing one is recorded, never a refusal. Rules beyond this schema (type/format combinations, reserved and duplicate ids, derived_from references and cycles, defaults) are checked by assessment/evidence/manifest.py.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "evidence_manifest",
+  "sources"
+ ],
+ "properties": {
+  "evidence_manifest": {
+   "const": "1.0"
+  },
+  "description": {
+   "type": "string"
+  },
+  "assembly": {
+   "$ref": "#/$defs/assembly",
+   "description": "Default assembly of every source in this manifest."
+  },
+  "annotation": {
+   "$ref": "#/$defs/annotation",
+   "description": "Default annotation / protein set of every source in this manifest."
+  },
+  "defaults": {
+   "type": "object",
+   "description": "Any source field except id, path, sha256 and selection; applied to every source of this manifest. Objects merge one level deep (the source's keys win); lists and scalars set on the source replace the default, except limitations, which are concatenated (defaults first)."
+  },
+  "sources": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/$defs/source"
+   }
+  }
+ },
+ "$defs": {
+  "sha256": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "relation": {
+   "enum": [
+    "yes",
+    "no",
+    "probable",
+    "unknown"
+   ]
+  },
+  "assembly": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "accession": {
+     "type": "string"
+    },
+    "fasta": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "sha256": {
+       "$ref": "#/$defs/sha256"
+      }
+     }
+    },
+    "sequence_digests": {
+     "type": "string",
+     "description": "Optional TSV path: name, length, md5 of the upper-cased sequence."
+    },
+    "seqname_map": {
+     "type": "string",
+     "description": "Optional path: evidence seqname -> FASTA seqname (format of --seqname-map)."
+    }
+   }
+  },
+  "annotation": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "sha256": {
+     "$ref": "#/$defs/sha256"
+    },
+    "protein_set": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "sha256": {
+       "$ref": "#/$defs/sha256"
+      },
+      "derivation": {
+       "type": "string"
+      }
+     }
+    },
+    "id_level": {
+     "enum": [
+      "transcript",
+      "gene",
+      "protein"
+     ]
+    },
+    "id_prefixes_stripped": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+     "description": "Unique across every manifest of one run (case-insensitively). Reserved: see evidence_spec.json reserved_ids / reserved_id_prefixes."
+    },
+    "type": {
+     "enum": [
+      "protein_alignment",
+      "splice_junctions",
+      "rnaseq_coverage",
+      "transcript_models",
+      "protein_hits",
+      "busco",
+      "omark",
+      "utr_assessment",
+      "gene_confidence"
+     ]
+    },
+    "format": {
+     "enum": [
+      "miniprot_gff3",
+      "miniprot_paf",
+      "star_sj",
+      "junction_bed",
+      "bigwig",
+      "gtf",
+      "gff3",
+      "bed12",
+      "diamond_tsv",
+      "busco_dir",
+      "busco_full_table",
+      "omark_dir",
+      "utr_qc_tsv",
+      "utr_qc_sqlite",
+      "gene_confidence_tsv"
+     ],
+     "description": "Must be one of the formats allowed for the type (evidence_spec.json types.<type>.formats)."
+    },
+    "path": {
+     "type": "string",
+     "description": "File (or directory for *_dir formats). '~' is expanded, then a relative path is resolved against the directory of the manifest that declares it. Never written to the deterministic bundle files."
+    },
+    "sha256": {
+     "$ref": "#/$defs/sha256",
+     "description": "Declared SHA-256 (for *_dir formats: the directory-tree digest). Compared with the observed value: a mismatch fails registration. Absent: computed and limitation checksum_not_supplied."
+    },
+    "selection": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "run_id": {
+       "type": "string",
+       "minLength": 1
+      },
+      "kind": {
+       "type": "string"
+      },
+      "description": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "run_id"
+     ],
+     "description": "Which run of a multi-run container is meant (required for container formats, e.g. utr_qc_sqlite). Never inherited from defaults."
+    },
+    "label": {
+     "type": "string"
+    },
+    "assembly": {
+     "$ref": "#/$defs/assembly"
+    },
+    "annotation": {
+     "$ref": "#/$defs/annotation"
+    },
+    "coordinate_convention": {
+     "enum": [
+      "format_default",
+      "one_based_inclusive",
+      "zero_based_half_open"
+     ],
+     "description": "Override only; the per-format default is fixed in evidence_spec.json."
+    },
+    "sample": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "sample_id": {
+       "type": "string"
+      },
+      "run_accession": {
+       "type": "string"
+      },
+      "library_id": {
+       "type": "string"
+      },
+      "biosample": {
+       "type": "string"
+      },
+      "study": {
+       "type": "string"
+      },
+      "strain": {
+       "type": "string"
+      },
+      "tissue": {
+       "type": "string"
+      },
+      "condition": {
+       "type": "string"
+      },
+      "pooled_from": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "library": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "technology": {
+       "enum": [
+        "illumina",
+        "pacbio",
+        "ont",
+        "short_read_assembly",
+        "other",
+        "unknown"
+       ]
+      },
+      "layout": {
+       "enum": [
+        "single",
+        "paired",
+        "unknown"
+       ]
+      },
+      "strandedness": {
+       "enum": [
+        "forward",
+        "reverse",
+        "unstranded",
+        "unknown"
+       ]
+      },
+      "strandedness_basis": {
+       "type": "string",
+       "description": "declared / inferred (tool and output) / unverified"
+      },
+      "protocol": {
+       "type": "string"
+      }
+     }
+    },
+    "track": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "strand": {
+       "enum": [
+        "forward",
+        "reverse",
+        "unstranded",
+        "unknown"
+       ]
+      },
+      "scaling": {
+       "enum": [
+        "raw_depth",
+        "cpm",
+        "rpkm",
+        "other",
+        "unknown"
+       ]
+      },
+      "pair": {
+       "type": "string",
+       "description": "id of the opposite-strand track of the same library"
+      }
+     },
+     "description": "rnaseq_coverage only"
+    },
+    "software": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "version": {
+       "type": "string"
+      },
+      "commit": {
+       "type": "string"
+      },
+      "parameters": {
+       "type": "string"
+      }
+     }
+    },
+    "detection_limits": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "max_intron_bp": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "min_intron_bp": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "sequences_searched": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Limits of the generating run: features outside them are not assessable, not unsupported."
+    },
+    "protein_database": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "release": {
+       "type": "string"
+      },
+      "sha256": {
+       "$ref": "#/$defs/sha256"
+      },
+      "n_sequences": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "taxonomic_scope": {
+       "type": "string"
+      },
+      "target_species_excluded": {
+       "$ref": "#/$defs/relation"
+      },
+      "close_relatives_excluded": {
+       "$ref": "#/$defs/relation"
+      },
+      "lineage": {
+       "type": "string",
+       "description": "BUSCO lineage dataset and version"
+      },
+      "omamer_database": {
+       "type": "string"
+      }
+     }
+    },
+    "generation": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "used_to_build": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "annotation": {
+          "type": "string",
+          "description": "SHA-256 or file name of an annotation"
+         },
+         "relation": {
+          "$ref": "#/$defs/relation"
+         },
+         "basis": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "annotation",
+         "relation"
+        ]
+       }
+      },
+      "default_relation": {
+       "$ref": "#/$defs/relation",
+       "description": "Relation to any annotation not listed (absent: unknown)."
+      }
+     },
+     "description": "Independence from annotation generation: was this evidence used to build an annotation? Matched against the assessed annotation by SHA-256, then by file name."
+    },
+    "material_group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+     "description": "Shared underlying material: sources in one group come from the same reads or libraries (one line of evidence). Sources sharing sample.library_id or sample.run_accession, or with identical content, are grouped automatically. Not a statement about annotation generation."
+    },
+    "derived_from": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Source relationship (lineage): ids of other sources this one was computed from. Must exist in the run, must not form a cycle. A derived source never adds a line of evidence of its own."
+    },
+    "provenance": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "origin": {
+       "type": "string",
+       "description": "URL or original path, recorded verbatim, never resolved"
+      },
+      "recorded_in": {
+       "type": "string"
+      },
+      "status": {
+       "enum": [
+        "verified",
+        "recorded",
+        "unverified"
+       ]
+      },
+      "note": {
+       "type": "string"
+      }
+     }
+    },
+    "limitations": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Known limitations: codes from evidence_spec.json limitation_codes or short text."
+    },
+    "notes": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "format",
+    "path"
+   ]
+  }
+ }
+}
