@@ -111,7 +111,7 @@ PRESERVE_CASE = frozenset(
         "RANDOM",
         "RANDOM PCR",
         "RT-PCR",
-    "cDNA",
+        "cDNA",
     }
 )
 
@@ -215,7 +215,9 @@ def standardise_rows(
     return output_rows, report_rows
 
 
-def write_tsv(path: Path, fieldnames: Sequence[str], rows: Sequence[dict[str, str]]) -> None:
+def write_tsv(
+    path: Path, fieldnames: Sequence[str], rows: Sequence[dict[str, str]]
+) -> None:
     """Write a TSV file, creating its parent directory when necessary."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -242,7 +244,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     rows = read_tsv(args.input)
     standardised, report = standardise_rows(rows)
     write_tsv(args.output, CANONICAL_FIELDS, standardised)
-    write_tsv(args.report, ("field", "raw_value", "standardised_value", "count"), report)
+    write_tsv(
+        args.report, ("field", "raw_value", "standardised_value", "count"), report
+    )
     return 0
 
 

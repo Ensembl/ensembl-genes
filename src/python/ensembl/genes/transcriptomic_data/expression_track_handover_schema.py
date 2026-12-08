@@ -36,7 +36,12 @@ ATTRIBUTE_ALIASES: dict[str, set[str]] = {
     },
     "genotype": {"genotype"},
     "treatment": {"treatment"},
-    "tissue_group": {"tissue group", "tissue_group", "canonical tissue", "canonical_tissue"},
+    "tissue_group": {
+        "tissue group",
+        "tissue_group",
+        "canonical tissue",
+        "canonical_tissue",
+    },
     "condition": {"condition"},
     "disease": {"disease", "disease status", "disease_status"},
     "timepoint": {"timepoint", "time point", "time_point"},
@@ -197,4 +202,16 @@ class TrackMetadataPayload(BaseModel):
         """Normalize controlled aggregate labels for presentation."""
         if self.selection_level == "tissue":
             self.display_label = str(presentable_label("tissue", self.display_label))
+        return self
+
+    @model_validator(mode="after")
+    def validate_selection_hierarchy_metadata(self) -> "TrackMetadataPayload":
+        """Require every hierarchy label to be present in the metadata map."""
+        missing = [
+            field for field in self.selection_hierarchy if field not in self.metadata
+        ]
+        if missing:
+            raise ValueError(
+                f"selection_hierarchy fields are absent from metadata: {missing}"
+            )
         return self

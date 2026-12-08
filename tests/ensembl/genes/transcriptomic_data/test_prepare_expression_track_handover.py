@@ -25,11 +25,23 @@ def load_module(name: str, path: Path):
 
 standardise = load_module(
     "standardise_metadata_tsv",
-    ROOT / "src" / "python" / "ensembl" / "genes" / "transcriptomic_data" / "standardise_metadata_tsv.py",
+    ROOT
+    / "src"
+    / "python"
+    / "ensembl"
+    / "genes"
+    / "transcriptomic_data"
+    / "standardise_metadata_tsv.py",
 )
 handover = load_module(
     "prepare_expression_track_handover",
-    ROOT / "src" / "python" / "ensembl" / "genes" / "transcriptomic_data" / "prepare_expression_track_handover.py",
+    ROOT
+    / "src"
+    / "python"
+    / "ensembl"
+    / "genes"
+    / "transcriptomic_data"
+    / "prepare_expression_track_handover.py",
 )
 
 
@@ -42,7 +54,9 @@ def write_tsv(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None
         writer.writerows(rows)
 
 
-def make_registry(path: Path, assembly_uuid: str, genome_uuid: str, status: str = "Released") -> str:
+def make_registry(
+    path: Path, assembly_uuid: str, genome_uuid: str, status: str = "Released"
+) -> str:
     """Create a SQLite metadata registry fixture and return its URI."""
 
     connection = sqlite3.connect(path)
@@ -104,7 +118,11 @@ def test_standardise_rows_reports_raw_values() -> None:
     assert rows[0]["cell_line"] == "PK-15"
     assert rows[0]["tissue"] == "Longissimus muscle"
     assert rows[0]["strain"] == "German Landrace"
-    assert {item["raw_value"] for item in report} >= {"illumina", "female", "PK15 cells"}
+    assert {item["raw_value"] for item in report} >= {
+        "illumina",
+        "female",
+        "PK15 cells",
+    }
 
 
 def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -> None:
@@ -119,7 +137,14 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     metadata_path = tmp_path / "metadata.tsv"
     write_tsv(
         track_path,
-        ["gca_accession", "entity_id", "entity_type", "track_type", "track_path", "status"],
+        [
+            "gca_accession",
+            "entity_id",
+            "entity_type",
+            "track_type",
+            "track_path",
+            "status",
+        ],
         [
             {
                 "gca_accession": "GCA_000003025.6",
@@ -158,21 +183,34 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     )
     output = tmp_path / "handover.json"
     report = tmp_path / "report.json"
-    assert handover.main(
-        [
-            "--track-manifest", str(track_path),
-            "--metadata-tsv", str(metadata_path),
-            "--metadata-uri", registry_uri,
-            "--gca-accession", "GCA_000003025.6",
-            "--species", "Sus scrofa",
-            "--out", str(output),
-            "--report-out", str(report),
-        ]
-    ) == 0
+    assert (
+        handover.main(
+            [
+                "--track-manifest",
+                str(track_path),
+                "--metadata-tsv",
+                str(metadata_path),
+                "--metadata-uri",
+                registry_uri,
+                "--gca-accession",
+                "GCA_000003025.6",
+                "--species",
+                "Sus scrofa",
+                "--out",
+                str(output),
+                "--report-out",
+                str(report),
+            ]
+        )
+        == 0
+    )
     record = json.loads(output.read_text())[0]
     assert record["assembly_uuid"] == "assembly-uuid"
     assert record["user"] == "jackt"
-    assert record["track_metadata_payload"]["target_genome"]["assembly_uuid"] == "assembly-uuid"
+    assert (
+        record["track_metadata_payload"]["target_genome"]["assembly_uuid"]
+        == "assembly-uuid"
+    )
     assert record["track_metadata_payload"]["selection_hierarchy"] == [
         "Tissue",
         "Biosample",
@@ -196,7 +234,9 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     assert record["track_metadata_payload"]["provenance"] == {
         "run_accessions": ["RUN1"],
     }
-    assert record["track_metadata_payload"]["display_label"] == "RUN1 - Coverage forward"
+    assert (
+        record["track_metadata_payload"]["display_label"] == "RUN1 - Coverage forward"
+    )
 
 
 def test_aggregate_display_label_and_track_level() -> None:
@@ -281,8 +321,14 @@ def test_aggregate_user_labels_use_canonical_run_tissue() -> None:
     )
     assert missing == []
     assert record["label"] == "Articular cartilage"
-    assert record["track_metadata_payload"]["metadata"]["Tissue"]["value"] == "Articular cartilage"
-    assert record["track_metadata_payload"]["display_label"] == "Articular cartilage - Coverage forward"
+    assert (
+        record["track_metadata_payload"]["metadata"]["Tissue"]["value"]
+        == "Articular cartilage"
+    )
+    assert (
+        record["track_metadata_payload"]["display_label"]
+        == "Articular cartilage - Coverage forward"
+    )
 
 
 def test_builder_rejects_non_tissue_aggregate_grouping() -> None:
@@ -355,18 +401,44 @@ def test_builder_rejects_non_live_assembly(tmp_path: Path) -> None:
     metadata = tmp_path / "metadata.tsv"
     write_tsv(
         tracks,
-        ["gca_accession", "entity_id", "entity_type", "track_type", "track_path", "status"],
-        [{"gca_accession": "GCA_000003025.6", "entity_id": "RUN1", "entity_type": "run", "track_type": "gene_model", "track_path": "/x.bb", "status": "complete"}],
+        [
+            "gca_accession",
+            "entity_id",
+            "entity_type",
+            "track_type",
+            "track_path",
+            "status",
+        ],
+        [
+            {
+                "gca_accession": "GCA_000003025.6",
+                "entity_id": "RUN1",
+                "entity_type": "run",
+                "track_type": "gene_model",
+                "track_path": "/x.bb",
+                "status": "complete",
+            }
+        ],
     )
     write_tsv(metadata, ["run_accession"], [{"run_accession": "RUN1"}])
-    assert handover.main(
-        [
-            "--track-manifest", str(tracks),
-            "--metadata-tsv", str(metadata),
-            "--metadata-uri", registry_uri,
-            "--gca-accession", "GCA_000003025.6",
-            "--species", "Sus scrofa",
-            "--out", str(tmp_path / "out.json"),
-            "--report-out", str(tmp_path / "report.json"),
-        ]
-    ) == 1
+    assert (
+        handover.main(
+            [
+                "--track-manifest",
+                str(tracks),
+                "--metadata-tsv",
+                str(metadata),
+                "--metadata-uri",
+                registry_uri,
+                "--gca-accession",
+                "GCA_000003025.6",
+                "--species",
+                "Sus scrofa",
+                "--out",
+                str(tmp_path / "out.json"),
+                "--report-out",
+                str(tmp_path / "report.json"),
+            ]
+        )
+        == 1
+    )

@@ -227,9 +227,7 @@ def canonical_aggregate_tissue_value(
 ) -> str:
     """Return the curated tissue spelling for an aggregate record."""
 
-    aggregate_value = re.sub(
-        r"[_-]+", " ", aggregate_grouping_value(track)
-    ).casefold()
+    aggregate_value = re.sub(r"[_-]+", " ", aggregate_grouping_value(track)).casefold()
     source_values = distinct_values([row.get("tissue", "") for row in source_rows])
     mismatched_runs = [
         clean(row.get("run_accession"))
@@ -307,10 +305,10 @@ def query_assembly_rows(metadata_uri: str, gca_accession: str) -> list[dict[str,
 
     engine = create_engine(metadata_uri)
     with engine.connect() as connection:
-        result = connection.execute(
+        sql_result = connection.execute(
             sql_text(production_query), {"gca_accession": gca_accession}
         )
-        return [dict(row) for row in result.mappings().all()]
+        return [dict(row) for row in sql_result.mappings().all()]
 
 
 def resolve_live_assembly_uuid(metadata_uri: str, gca_accession: str) -> str:
@@ -385,9 +383,11 @@ def metadata_for_track(
         value = metadata_value(values)
         if value is not None:
             fields[FIELD_LABELS[field]] = {
-                "value": TRACK_TYPE_LABELS.get(str(value), value)
-                if field == "track_type"
-                else value,
+                "value": (
+                    TRACK_TYPE_LABELS.get(str(value), value)
+                    if field == "track_type"
+                    else value
+                ),
                 "filter_type": filter_type,
             }
     return fields, missing_runs
@@ -458,9 +458,7 @@ def make_payload(
     if selection_level == "tissue":
         provenance["aggregate_id"] = entity_id or None
     selection_hierarchy = (
-        ["Tissue"]
-        if selection_level == "tissue"
-        else ["Tissue", "Biosample", "Run"]
+        ["Tissue"] if selection_level == "tissue" else ["Tissue", "Biosample", "Run"]
     )
     missing_hierarchy_fields = [
         field for field in selection_hierarchy if field not in fields
@@ -539,7 +537,9 @@ def track_context(
         raise ValueError(f"unsupported track_type: {track_type}")
     path = clean(track.get("track_path"))
     if not path:
-        raise ValueError(f"track {track.get('entity_id', '<unknown>')} has no track_path")
+        raise ValueError(
+            f"track {track.get('entity_id', '<unknown>')} has no track_path"
+        )
     gca = clean(track.get("gca_accession"))
     entity_id = clean(track.get("entity_id"))
     species = option_string(options, "species")
@@ -549,9 +549,9 @@ def track_context(
     return {
         "product": product,
         "selection_id": selection_id,
-        "selection_level": "run"
-        if clean(track.get("entity_type")) == "run"
-        else "tissue",
+        "selection_level": (
+            "run" if clean(track.get("entity_type")) == "run" else "tissue"
+        ),
     }
 
 
@@ -584,16 +584,19 @@ def make_record(
         },
         options,
     )
-    return render_outer_record(
-        track,
-        assembly_uuid,
-        {
-            "selection_id": selection_id,
-            "payload": payload,
-            "product": context["product"],
-            "options": options,
-        },
-    ), missing_runs
+    return (
+        render_outer_record(
+            track,
+            assembly_uuid,
+            {
+                "selection_id": selection_id,
+                "payload": payload,
+                "product": context["product"],
+                "options": options,
+            },
+        ),
+        missing_runs,
+    )
 
 
 def validate_track_rows(
@@ -603,7 +606,9 @@ def validate_track_rows(
     """Validate the manifest columns, GCA, and product completion status."""
 
     require_columns(track_rows, REQUIRED_TRACK_COLUMNS, Path("track manifest"))
-    manifest_gcas = distinct_values([row.get("gca_accession", "") for row in track_rows])
+    manifest_gcas = distinct_values(
+        [row.get("gca_accession", "") for row in track_rows]
+    )
     if manifest_gcas != [gca_accession]:
         raise ValueError(
             f"track manifest GCAs {manifest_gcas} do not match {gca_accession}"
@@ -620,7 +625,9 @@ def render_records(
 ) -> tuple[list[dict[str, object]], list[str], dict[str, int]]:
     """Render records and collect missing source and metadata diagnostics."""
 
-    fields = option_fields(options, "core_fields") + option_fields(options, "extra_fields")
+    fields = option_fields(options, "core_fields") + option_fields(
+        options, "extra_fields"
+    )
     records: list[dict[str, object]] = []
     missing_runs: list[str] = []
     missing_fields: dict[str, int] = {field: 0 for field in fields}
@@ -628,7 +635,10 @@ def render_records(
         record, missing = make_record(track, metadata_index, assembly_uuid, options)
         records.append(record)
         missing_runs.extend(missing)
-        metadata_fields = record["track_metadata_payload"]["metadata"]
+        metadata_fields = cast(
+            dict[str, dict[str, object]],
+            cast(dict[str, object], record["track_metadata_payload"])["metadata"],
+        )
         for field in missing_fields:
             if FIELD_LABELS[field] not in metadata_fields:
                 missing_fields[field] += 1
@@ -680,7 +690,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--track-manifest", type=Path, required=True)
     parser.add_argument("--metadata-tsv", type=Path, required=True)
-    parser.add_argument("--metadata-uri", default=os.getenv("METADATA_URI"), required=False)
+    parser.add_argument(
+        "--metadata-uri", default=os.getenv("METADATA_URI"), required=False
+    )
     parser.add_argument("--gca-accession", required=True)
     parser.add_argument("--species", required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -704,7 +716,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         extra_fields = parse_field_list(args.extra_fields)
         overlap = sorted(set(core_fields) & set(extra_fields))
         if overlap:
-            raise ValueError(f"fields cannot be both core and extra: {', '.join(overlap)}")
+            raise ValueError(
+                f"fields cannot be both core and extra: {', '.join(overlap)}"
+            )
         tracks = read_tsv(args.track_manifest)
         metadata = read_tsv(args.metadata_tsv)
         options = build_options(
