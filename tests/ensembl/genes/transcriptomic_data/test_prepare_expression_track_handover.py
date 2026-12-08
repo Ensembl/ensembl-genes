@@ -247,6 +247,34 @@ def test_builder_rejects_non_tissue_aggregate_grouping() -> None:
         )
 
 
+def test_builder_rejects_mismatched_run_tissue() -> None:
+    """An aggregate must not hide a conflicting non-empty run tissue."""
+
+    options = handover.build_options(
+        "Sus scrofa",
+        handover.DEFAULT_CORE_FIELDS,
+        handover.DEFAULT_EXTRA_FIELDS,
+        "genebuild",
+        "tester",
+    )
+    with pytest.raises(ValueError, match="does not match run metadata"):
+        handover.make_record(
+            {
+                "gca_accession": "GCA_000003025.6",
+                "entity_id": "tissue_blood_immune",
+                "entity_type": "tissue",
+                "track_type": "coverage_forward",
+                "track_path": "/tracks/blood-immune.bw",
+                "status": "complete",
+                "aggregate_label": "Blood Immune",
+                "source_entity_ids": "RUN1",
+            },
+            {"RUN1": {"run_accession": "RUN1", "tissue": "Colon"}},
+            "assembly-uuid",
+            options,
+        )
+
+
 def test_builder_rejects_non_live_assembly(tmp_path: Path) -> None:
     """A non-released assembly must prevent JSON generation."""
 

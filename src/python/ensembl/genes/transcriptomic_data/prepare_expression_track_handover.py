@@ -323,6 +323,22 @@ def metadata_for_track(
     fields: dict[str, dict[str, object]] = {}
     is_aggregate = clean(track.get("entity_type")) != "run"
     aggregate_field = aggregate_grouping_field(track) if is_aggregate else ""
+    if is_aggregate and aggregate_field == "tissue":
+        aggregate_value = re.sub(
+            r"[_-]+", " ", aggregate_grouping_value(track)
+        ).casefold()
+        mismatched_runs = [
+            clean(row.get("run_accession"))
+            for row in source_rows
+            if clean(row.get("tissue"))
+            and re.sub(r"[_-]+", " ", clean(row.get("tissue"))).casefold()
+            != aggregate_value
+        ]
+        if mismatched_runs:
+            raise ValueError(
+                f"aggregate tissue does not match run metadata for "
+                f"{track.get('entity_id', '')}: {mismatched_runs[:5]}"
+            )
     all_fields = tuple(
         dict.fromkeys(
             ("track_type", "track_level")
