@@ -133,13 +133,25 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     )
     write_tsv(
         metadata_path,
-        ["run_accession", "sequencing_platform", "tissue", "sex", "strain"],
+        [
+            "run_accession",
+            "sequencing_platform",
+            "tissue",
+            "sex",
+            "biosample",
+            "study",
+            "library_selection",
+            "strain",
+        ],
         [
             {
                 "run_accession": "RUN1",
                 "sequencing_platform": "ILLUMINA",
                 "tissue": "Ovary",
                 "sex": "",
+                "biosample": "SAMEA1",
+                "study": "PRJ1",
+                "library_selection": "PolyA",
                 "strain": "Large White",
             }
         ],
@@ -162,9 +174,9 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     assert record["user"] == "jackt"
     assert record["track_metadata_payload"]["target_genome"]["assembly_uuid"] == "assembly-uuid"
     assert record["track_metadata_payload"]["selection_hierarchy"] == [
-        "tissue",
-        "biosample",
-        "run",
+        "Tissue",
+        "Biosample",
+        "Run",
     ]
     metadata = record["track_metadata_payload"]["metadata"]
     assert metadata["Track type"] == {
@@ -175,6 +187,15 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     assert metadata["Tissue"]["value"] == "Ovary"
     assert "Sex" not in metadata
     assert "Strain" not in metadata
+    assert metadata["Run"] == {"value": "RUN1", "filter_type": "extra"}
+    assert record["track_metadata_payload"]["selection_hierarchy"] == [
+        "Tissue",
+        "Biosample",
+        "Run",
+    ]
+    assert record["track_metadata_payload"]["provenance"] == {
+        "run_accessions": ["RUN1"],
+    }
     assert record["track_metadata_payload"]["display_label"] == "RUN1 - Coverage forward"
 
 
@@ -206,7 +227,7 @@ def test_aggregate_display_label_and_track_level() -> None:
     assert missing == []
     payload = record["track_metadata_payload"]
     assert payload["display_label"] == "Blood Immune - Coverage forward"
-    assert payload["selection_hierarchy"] == ["tissue"]
+    assert payload["selection_hierarchy"] == ["Tissue"]
     assert payload["metadata"]["Track level"] == {
         "value": "Aggregate",
         "filter_type": "core",
@@ -216,6 +237,52 @@ def test_aggregate_display_label_and_track_level() -> None:
         "Track level": {"value": "Aggregate", "filter_type": "core"},
         "Tissue": {"value": "Blood Immune", "filter_type": "core"},
     }
+    assert payload["provenance"] == {
+        "run_accessions": ["RUN1"],
+        "aggregate_id": "tissue_blood_immune",
+    }
+
+
+def test_aggregate_user_labels_use_canonical_run_tissue() -> None:
+    """Aggregate labels should use the curated run-metadata spelling."""
+
+    options = handover.build_options(
+        "Sus scrofa",
+        handover.DEFAULT_CORE_FIELDS,
+        handover.DEFAULT_EXTRA_FIELDS,
+        "expression-tracks",
+        "jackt",
+    )
+    record, missing = handover.make_record(
+        {
+            "gca_accession": "GCA_000003025.6",
+            "entity_id": "tissue_strict_Articular_Cartilage",
+            "entity_type": "tissue",
+            "track_type": "coverage_forward",
+            "track_path": "/tracks/articular.bw",
+            "status": "complete",
+            "aggregate_label": "Articular Cartilage",
+            "source_entity_ids": "RUN1",
+            "metadata_json": '{"grouping_field":"tissue"}',
+        },
+        {
+            "RUN1": {
+                "run_accession": "RUN1",
+                "sequencing_platform": "ILLUMINA",
+                "tissue": "Articular cartilage",
+                "sex": "",
+                "biosample": "SAMEA1",
+                "study": "PRJ1",
+                "library_selection": "PolyA",
+            }
+        },
+        "assembly-uuid",
+        options,
+    )
+    assert missing == []
+    assert record["label"] == "Articular cartilage"
+    assert record["track_metadata_payload"]["metadata"]["Tissue"]["value"] == "Articular cartilage"
+    assert record["track_metadata_payload"]["display_label"] == "Articular cartilage - Coverage forward"
 
 
 def test_builder_rejects_non_tissue_aggregate_grouping() -> None:

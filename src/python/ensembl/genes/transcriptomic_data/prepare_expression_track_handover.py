@@ -40,6 +40,7 @@ DEFAULT_EXTRA_FIELDS = (
     "biosample",
     "study",
     "library_selection",
+    "run",
 )
 ALLOWED_FIELDS = frozenset(DEFAULT_CORE_FIELDS + DEFAULT_EXTRA_FIELDS)
 PRODUCTS: dict[str, tuple[str, str, str]] = {
@@ -69,6 +70,7 @@ FIELD_LABELS = {
     "strain": "Strain",
     "cell_line": "Cell line",
     "library_selection": "Library selection",
+    "run": "Run",
 }
 REQUIRED_TRACK_COLUMNS = frozenset(
     {"gca_accession", "entity_id", "entity_type", "track_type", "track_path", "status"}
@@ -220,6 +222,35 @@ def aggregate_grouping_value(track: dict[str, str]) -> str:
     return display[:1].upper() + display[1:]
 
 
+def canonical_aggregate_tissue_value(
+    track: dict[str, str], source_rows: Sequence[dict[str, str]]
+) -> str:
+    """Return the curated tissue spelling for an aggregate record."""
+
+    aggregate_value = re.sub(
+        r"[_-]+", " ", aggregate_grouping_value(track)
+    ).casefold()
+    source_values = distinct_values([row.get("tissue", "") for row in source_rows])
+    mismatched_runs = [
+        clean(row.get("run_accession"))
+        for row in source_rows
+        if clean(row.get("tissue"))
+        and re.sub(r"[_-]+", " ", clean(row.get("tissue"))).casefold()
+        != aggregate_value
+    ]
+    if mismatched_runs:
+        raise ValueError(
+            f"aggregate tissue does not match run metadata for "
+            f"{track.get('entity_id', '')}: {mismatched_runs[:5]}"
+        )
+    if len(source_values) > 1:
+        raise ValueError(
+            f"aggregate tissue has multiple metadata values for "
+            f"{track.get('entity_id', '')}: {source_values}"
+        )
+    return source_values[0] if source_values else aggregate_grouping_value(track)
+
+
 def open_sqlite_uri(metadata_uri: str) -> sqlite3.Connection | None:
     """Open a SQLite metadata URI used by local tests and dry runs."""
 
@@ -319,24 +350,11 @@ def metadata_for_track(
     source_rows = [metadata[run] for run in source_runs if run in metadata]
     missing_runs = [run for run in source_runs if run not in metadata]
     fields: dict[str, dict[str, object]] = {}
-    is_aggregate = clean(track.get("entity_type")) != "run"
-    aggregate_field = aggregate_grouping_field(track) if is_aggregate else ""
-    if is_aggregate and aggregate_field == "tissue":
-        aggregate_value = re.sub(
-            r"[_-]+", " ", aggregate_grouping_value(track)
-        ).casefold()
-        mismatched_runs = [
-            clean(row.get("run_accession"))
-            for row in source_rows
-            if clean(row.get("tissue"))
-            and re.sub(r"[_-]+", " ", clean(row.get("tissue"))).casefold()
-            != aggregate_value
-        ]
-        if mismatched_runs:
-            raise ValueError(
-                f"aggregate tissue does not match run metadata for "
-                f"{track.get('entity_id', '')}: {mismatched_runs[:5]}"
-            )
+    aggregate_field = (
+        aggregate_grouping_field(track)
+        if clean(track.get("entity_type")) != "run"
+        else ""
+    )
     all_fields = tuple(
         dict.fromkeys(
             ("track_type", "track_level")
@@ -353,10 +371,13 @@ def metadata_for_track(
             level = "Run" if clean(track.get("entity_type")) == "run" else "Aggregate"
             values = [level]
             filter_type = "core"
-        elif is_aggregate:
+        elif field == "run" and clean(track.get("entity_type")) == "run":
+            values = source_runs
+            filter_type = "extra"
+        elif clean(track.get("entity_type")) != "run":
             if field != aggregate_field:
                 continue
-            values = [aggregate_grouping_value(track)]
+            values = [canonical_aggregate_tissue_value(track, source_rows)]
             filter_type = "core"
         else:
             values = [clean(row.get(field)) for row in source_rows]
@@ -372,11 +393,13 @@ def metadata_for_track(
     return fields, missing_runs
 
 
-def track_display_label(track: dict[str, str]) -> str:
+def track_display_label(track: dict[str, str], base_label: str | None = None) -> str:
     """Return the user-facing label combining entity and product type."""
 
     base = (
-        clean(track.get("aggregate_label")) or clean(track.get("entity_id"))
+        clean(base_label)
+        or clean(track.get("aggregate_label"))
+        or clean(track.get("entity_id"))
     ).replace("_", " ")
     track_type = clean(track.get("track_type"))
     fallback_type_label = track_type.replace("_", " ")
@@ -431,27 +454,42 @@ def make_payload(
     selection_level = option_string(context, "selection_level")
     fields = cast(dict[str, dict[str, object]], context["fields"])
     runs = cast(list[str], context["runs"])
+    provenance: dict[str, object] = {"run_accessions": runs}
+    if selection_level == "tissue":
+        provenance["aggregate_id"] = entity_id or None
+    selection_hierarchy = (
+        ["Tissue"]
+        if selection_level == "tissue"
+        else ["Tissue", "Biosample", "Run"]
+    )
+    missing_hierarchy_fields = [
+        field for field in selection_hierarchy if field not in fields
+    ]
+    if missing_hierarchy_fields:
+        raise ValueError(
+            f"{selection_level} record {selection_id} is missing selection "
+            f"hierarchy metadata: {missing_hierarchy_fields}"
+        )
+    tissue_metadata = fields.get("Tissue", {}) if selection_level == "tissue" else {}
+    tissue_value = (
+        str(tissue_metadata.get("value", ""))
+        if isinstance(tissue_metadata, dict)
+        else ""
+    )
     return {
         "schema_version": "transcriptomic-selection-0.4.0",
         "selection_id": selection_id,
         "selection_level": selection_level,
         "data_type": "rnaseq",
-        "display_label": track_display_label(track),
+        "display_label": track_display_label(track, tissue_value),
         "target_genome": {
             "species": option_string(options, "species"),
             "assembly": gca,
             "assembly_uuid": assembly_uuid,
         },
         "metadata": fields,
-        "provenance": {
-            "run_accessions": runs,
-            "aggregate_id": entity_id or None,
-        },
-        "selection_hierarchy": (
-            ["tissue"]
-            if selection_level == "tissue"
-            else ["tissue", "biosample", "run"]
-        ),
+        "provenance": provenance,
+        "selection_hierarchy": selection_hierarchy,
     }
 
 
@@ -470,12 +508,17 @@ def render_outer_record(
     path = clean(track.get("track_path"))
     entity_id = clean(track.get("entity_id"))
     species = option_string(options, "species")
+    metadata = payload.get("metadata", {})
+    tissue_metadata = metadata.get("Tissue", {}) if isinstance(metadata, dict) else {}
+    label = clean(track.get("aggregate_label")) or entity_id
+    if payload.get("selection_level") == "tissue" and isinstance(tissue_metadata, dict):
+        label = clean(tissue_metadata.get("value")) or label
     return {
         "team_responsible": option_string(options, "team"),
         "user": option_string(options, "user"),
         "name": selection_id,
         "description": f"{species} expression track {entity_id}",
-        "label": clean(track.get("aggregate_label")) or entity_id,
+        "label": label,
         "dataset_type": "expression_tracks",
         "dataset_source": {"name": path, "type": kind},
         "assembly_uuid": assembly_uuid,
