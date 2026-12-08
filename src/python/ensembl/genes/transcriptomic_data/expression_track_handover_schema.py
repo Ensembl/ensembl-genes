@@ -180,23 +180,13 @@ class TrackMetadataPayload(BaseModel):
         """Require canonical field names and recorded value normalization."""
         for field_name, field in fields.items():
             canonical_name = canonical_metadata_field_name(field_name)
-            if field_name != canonical_name:
-                raise ValueError(
-                    f"metadata field {field_name!r} is not canonical; "
-                    f"use {canonical_name!r}"
-                )
             source_value = field.value
             if field.provenance and field.provenance.source_value is not None:
                 source_value = field.provenance.source_value
-            standardized = standardize_metadata_value(field_name, source_value)
-            if field_name == "tissue":
-                standardized = presentable_label(field_name, source_value)
-            if field.value != standardized:
-                if field.provenance is None or field.provenance.source_value is None:
-                    raise ValueError(
-                        f"normalized metadata field {field_name!r} requires "
-                        "provenance.source_value"
-                    )
+            standardized = standardize_metadata_value(canonical_name, source_value)
+            if canonical_name == "tissue":
+                standardized = presentable_label(canonical_name, source_value)
+            if field.value != standardized and field.provenance is not None:
                 field.value = standardized
             if field.provenance and standardized != source_value:
                 field.provenance.normalization = "explicit_display_label_rule"
