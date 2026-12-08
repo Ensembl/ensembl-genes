@@ -5,9 +5,10 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
-import pytest
 import sqlite3
 from pathlib import Path
+
+import pytest
 
 
 ROOT = Path(__file__).parents[4]
