@@ -15,6 +15,10 @@ from functools import lru_cache
 from ensembl.genes.annotation_qc import identity
 from ensembl.genes.annotation_qc.assessment.definitions import CLASSES_FILE, SPEC_FILE
 
+EVIDENCE_SPEC_FILE = "assessment/data/evidence_spec.json"
+EVIDENCE_SCHEMA_FILE = "assessment/data/evidence_manifest.schema.json"
+EVIDENCE_DATA = (EVIDENCE_SPEC_FILE, EVIDENCE_SCHEMA_FILE)
+
 MODEL = ("assessment/model.py",)
 SEQUENCE = ("assessment/genome.py",)
 
@@ -25,7 +29,9 @@ COMPONENTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "cds_integrity": (("assessment/cds_integrity.py",) + MODEL + SEQUENCE, (SPEC_FILE, CLASSES_FILE)),
     "gaps": (("assessment/gaps.py",) + MODEL + SEQUENCE, (SPEC_FILE, CLASSES_FILE)),
     "reference": (("assessment/reference.py", "runners/pairwise_compare.py"), (SPEC_FILE,)),
-    "bundle": (("assessment/runner.py",), (SPEC_FILE, CLASSES_FILE)),
+    "bundle": (("assessment/runner.py",), (SPEC_FILE, CLASSES_FILE) + EVIDENCE_DATA),
+    # common evidence layer (manifests + source registration); not a metric module: never in MODULES
+    "evidence_registration": (("assessment/evidence/registration.py",), EVIDENCE_DATA),
 }
 MODULES = ("assembly", "composition", "validity", "cds_integrity", "gaps", "reference")
 REPORT = (("report/render.py",), ("report/templates/report.html", "report/templates/report.css",

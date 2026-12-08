@@ -28,6 +28,12 @@ def _add_args(parser) -> None:
         "reference metrics are reported as not_available (missing_input:reference).",
     )
     inputs.add_argument(
+        "--evidence", action="append", default=[], metavar="MANIFEST",
+        help="Optional evidence manifest (JSON, evidence_manifest/1.0). Repeatable. Sources are registered "
+        "(existence, size, SHA-256, declared metadata) and written to evidence/; their contents are not read "
+        "and no support metric is computed yet. Without it the assessment needs no evidence.",
+    )
+    inputs.add_argument(
         "--annotation-format", choices=("auto", "gff3", "gtf", "tiberius"), default="auto",
         help="Annotation format (default: detect from content).",
     )
@@ -106,6 +112,7 @@ def _run(args) -> None:
             contig_break_min_n=args.contig_break_min_n,
             analysis_scopes=runner.parse_scopes(args.analysis_scope),
             comparator_args=list(args.comparator_arg),
+            evidence_manifests=list(args.evidence),
         )
         outdir = runner.run(options, argv=sys.argv)
     except (FileExistsError, FileNotFoundError, ValueError) as error:

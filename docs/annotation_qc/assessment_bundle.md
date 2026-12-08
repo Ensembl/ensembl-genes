@@ -1,4 +1,10 @@
-# Assessment result bundle (schema 1.0)
+# Assessment result bundle (schema 1.1)
+
+Schema 1.1 (Milestone 2.0b) adds optional biological evidence: `evidence/` and
+`manifest.evidence`. It is additive: every 1.0 file, column and status is
+unchanged, and a run without `--evidence` writes exactly the 1.0 files. Bundles
+written as 1.0 remain valid and are read unchanged by the report. See
+[Optional evidence (schema 1.1)](#optional-evidence-schema-11).
 
 `annotation-qc assess` writes one directory per run: the **result bundle**. The
 bundle is the product; `report.html` is a view of it and can be regenerated at
@@ -17,6 +23,7 @@ database, a server or the network.
   features/<module>.<table>.tsv.gz    per-feature tables (one row per sequence, transcript, gap ...)
   comparisons/pairwise/               the comparator's own bundle (only with --reference)
   comparisons/pairwise.log            comparator stdout/stderr
+  evidence/                           registered evidence sources (only with --evidence)
   report.html                         portable report (unless --no-report)
 ```
 
@@ -125,14 +132,16 @@ threshold), `conventions`,
 
 ## manifest.json
 
-`bundle`, `bundle_schema_version`, `file_schemas`, `spec_id`,
+`bundle`, `bundle_schema_version` (`1.1`), `file_schemas`, `spec_id`,
 `definition_version`, `software` (package version, Git commit, uncommitted
 changes), `bundle_writer` (identity of the runner), `inputs` (genome,
 annotation with detected format, reference, seqname map: name, size, SHA-256),
 `parameters` (every option that can change a value), `modules` (per module:
 status, reason, definition version, scheme-3 implementation identity with the
 SHA-256 of every file in its closure, registry status, summary), `outputs`
-(SHA-256 and size of every non-volatile file), `volatile_files`.
+(SHA-256 and size of every non-volatile file), `volatile_files`, and (1.1)
+`evidence`: `{"supplied": false}` without `--evidence`, otherwise the
+registration summary described below.
 
 For the reference module, `modules.reference.summary` holds the comparator
 command (base names only) and the comparator manifest's contract, definition
@@ -199,3 +208,59 @@ removes, renames or redefines a column or a status is a new major schema version
 (`metrics/2.0`); additions are minor versions. The comparator's own TSVs under
 `comparisons/pairwise/` keep the comparator contract (1.0) unchanged, so
 existing consumers of comparator results read them as before.
+
+## Optional evidence (schema 1.1)
+
+`annotation-qc assess ... --evidence MANIFEST [--evidence MANIFEST ...]` takes
+one or more evidence manifests (`evidence_manifest/1.0`, JSON; schema in
+`assessment/data/evidence_manifest.schema.json`, vocabularies, metadata classes,
+type/format table and policy in `assessment/data/evidence_spec.json`). The basic
+assessment never needs evidence. `python -m
+ensembl.genes.annotation_qc.assessment.evidence.cli check --evidence M ...
+[--genome G] [--annotation A] [--outdir D]` runs the same loading and
+registration without assessing (not an `annotation-qc` subcommand yet: the
+top-level `cli.py` belongs to the comparator's registered scheme-2 identity).
+
+**This version registers sources only.** For every source it records file
+identity (existence, kind, readability, size, SHA-256 or directory-tree digest,
+declared checksum, duplicate content), the declared metadata, missing
+interpretation-critical fields, limitation codes, material groups and lineage.
+Evidence contents are not read: no record is parsed, no compatibility with the
+FASTA or annotation is established from content, and no evidence metric row is
+written. A registered source has `processing_state` `registered` and
+`usability` `not_determined`; it is never described as verified or usable.
+
+An invalid manifest (structure, unknown fields, type/format combination,
+missing `selection.run_id` for a container format, duplicate or reserved ids,
+`derived_from` to an unknown source, to itself or in a cycle) stops the run
+before anything is written. A source that cannot be registered (missing,
+unreadable, wrong kind, checksum mismatch) does not stop the run: it is
+recorded with `registration_status` `failed`.
+
+```
+evidence/
+  sources.tsv                 evidence_sources/1.0       one row per source (annotation-independent)
+  checks.tsv                  evidence_checks/1.0        one row per source x check: stage registration | content | assembly;
+                                                         result pass | fail | warn | not_declared | not_performed | not_applicable
+  relations.tsv               evidence_relations/1.0     per source, relative to THIS annotation: declared relation
+                                                         (yes/no/probable/unknown), generation independence, declared identity
+  evidence_set.json           evidence_set/1.0           canonical source records, evidence_set_id, material groups, lineage
+  evidence_definitions.json   evidence_definitions/1.0   copy of evidence_spec.json (definition 2026-12.e1)
+```
+
+Everything in `evidence/` except `relations.tsv` depends only on the manifests,
+the source files and (for `checks.tsv`) the assessed FASTA, so it is
+byte-identical in bundles of different annotations of the same assembly.
+Three identities are kept apart: the assembly (`manifest.evidence.assembly_identity`:
+FASTA SHA-256 and a digest of sorted sequence names and lengths), the evidence
+set (`evidence_set_id`: SHA-256 of the canonical source records, independent of
+paths, annotation and assembly) and the evidence-assessment policy
+(`manifest.evidence.policy`: definition version and `policy_id`). Material groups
+(shared reads or libraries), lineage (`derived_from`) and independence from
+annotation generation (`relations.tsv`) are separate: a source with an unknown
+relation is never shown as independent.
+
+The registration code has its own scheme-3 identity (`evidence_registration`,
+recorded in `manifest.evidence.registration_implementation`); it and the
+evidence data files are also in the bundle writer's closure, and in no M1
+module closure.

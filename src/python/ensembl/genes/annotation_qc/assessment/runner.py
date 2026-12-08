@@ -23,7 +23,15 @@ Bundle layout (schema in docs/annotation_qc/assessment_bundle.md):
     diagnostics/<module>.tsv.gz
     features/<module>.<table>.tsv.gz
     comparisons/pairwise/    the comparator bundle (with --reference)
+    evidence/                only with --evidence: registered evidence sources
+                             (sources, checks, relations, evidence set, definitions)
     report.html              optional, written by the report command
+
+Bundle schema 1.1 (BUNDLE_SCHEMA_VERSION below) adds evidence/ and
+manifest.evidence to 1.0; every 1.0 file and column is unchanged.
+contract.BUNDLE_SCHEMA_VERSION ("1.0") stays the version of the core 1.0 files:
+contract.py belongs to every analytical closure and is deliberately untouched.
+Without --evidence no evidence file is written and no evidence row is added.
 """
 
 from __future__ import annotations
@@ -53,6 +61,8 @@ from ensembl.genes.annotation_qc.assessment import (
     reference,
     validity,
 )
+from ensembl.genes.annotation_qc.assessment.evidence import manifest as evidence_manifest
+from ensembl.genes.annotation_qc.assessment.evidence import registration as evidence_registration
 from ensembl.genes.annotation_qc.assessment.cds_integrity import DEFAULT_STOP_THRESHOLD, CdsIntegrity
 from ensembl.genes.annotation_qc.assessment.gaps import DEFAULT_SHORT_GAP_THRESHOLDS, EXCISED_MAX, Gaps
 from ensembl.genes.annotation_qc.assessment.model import load_annotation
@@ -60,6 +70,7 @@ from ensembl.genes.annotation_qc.benchmark import registry
 from ensembl.genes.annotation_qc.metrics.pairwise import contract as comparator_contract
 from ensembl.genes.annotation_qc.metrics.pairwise.stop_codons import parse_genetic_code_policy
 
+BUNDLE_SCHEMA_VERSION = "1.1"
 VOLATILE = (
     "manifest.json",
     "run_info.json",
@@ -93,6 +104,7 @@ class Options:
     contig_break_min_n: int = 10
     analysis_scopes: dict[str, list[str]] = field(default_factory=dict)
     comparator_args: list[str] = field(default_factory=list)
+    evidence_manifests: list[str] = field(default_factory=list)
 
 
 def _sha256(path: str) -> str:
@@ -246,9 +258,17 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
     outdir = Path(options.outdir)
     if outdir.exists() and any(outdir.iterdir()):
         raise FileExistsError(f"{outdir} exists and is not empty; results are never overwritten")
+    # an invalid evidence manifest stops the run before anything is written or computed
+    evidence_set = evidence_manifest.load(options.evidence_manifests) if options.evidence_manifests else None
     outdir.mkdir(parents=True, exist_ok=True)
 
     timings: dict[str, float] = {}
+    genome_input = annotation_input = registration = None
+    if evidence_set is not None:
+        t = time.monotonic()
+        genome_input, annotation_input = _input(options.genome), _input(options.annotation)
+        registration = evidence_registration.register(evidence_set, genome=genome_input)
+        timings["evidence_registration"] = time.monotonic() - t
     mapping = read_seqname_map(options.seqname_map)
     model = load_annotation(options.annotation, options.annotation_format, mapping or None)
     timings["load_annotation"] = time.monotonic() - t0
@@ -333,7 +353,7 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
     _json(
         outdir / "validation.json",
         {
-            "bundle_schema_version": contract.BUNDLE_SCHEMA_VERSION,
+            "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
             "annotation_format": model.format,
             "parse_diagnostics": model.parse_diagnostics,
             "seqname_map_applied": model.seqname_map_applied,
@@ -355,9 +375,24 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             "analysis_scopes": scope_checks,
         },
     )
+    evidence_files: dict[str, str] = {}
+    evidence_record: dict = {"supplied": False}
+    if registration is not None:
+        annotation_ident = {"name": annotation_input["name"], "sha256": annotation_input["sha256"]}
+        evidence_files = evidence_registration.write(registration, outdir / "evidence", annotation_ident)
+        relations = evidence_registration.relations_table(registration, annotation_ident)
+        evidence_record = evidence_registration.summary(registration, relations)
+        evidence_record["assembly_identity"] = evidence_registration.assembly_identity(genome_input, lengths)
     timings["write"] = time.monotonic() - t
 
     reg = registry.Registry.load()
+    if registration is not None:
+        ident = components.component("evidence_registration")
+        evidence_record["registration_implementation"] = {
+            **{k: ident[k] for k in ("scheme", "component", "fingerprint")},
+            "registry": {k: v for k, v in registry.identify({"implementation": ident}, reg).items()
+                         if k in ("status", "build_id", "commit", "reason")},
+        }
     modules = {}
     for module in components.MODULES:
         result = everything[module]
@@ -404,8 +439,8 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
 
     manifest = {
         "bundle": "annotation-qc.assessment",
-        "bundle_schema_version": contract.BUNDLE_SCHEMA_VERSION,
-        "file_schemas": FILE_SCHEMAS,
+        "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
+        "file_schemas": {**FILE_SCHEMAS, **evidence_files},
         "spec_id": spec["spec_id"],
         "definition_version": definitions.definition_version(),
         "software": identity.software_version(),
@@ -413,8 +448,8 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             k: components.component("bundle")[k] for k in ("scheme", "component", "fingerprint")
         },
         "inputs": {
-            "genome": _input(options.genome),
-            "annotation": {**_input(options.annotation), "format": model.format},
+            "genome": genome_input or _input(options.genome),
+            "annotation": {**(annotation_input or _input(options.annotation)), "format": model.format},
             "reference": _input(options.reference),
             "seqname_map": _input(options.seqname_map),
         },
@@ -432,6 +467,7 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             "transcript_population": "all transcripts (no filtering)",
         },
         "modules": modules,
+        "evidence": evidence_record,
         "volatile_files": list(VOLATILE),
         "outputs": _outputs(outdir),
     }
@@ -449,6 +485,10 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             "argv": argv,
             "options": asdict(options),
             "module_errors": errors,
+            "evidence_paths": {
+                "manifests": [m["path"] for m in evidence_set.manifests],
+                "sources": {s.id: s.path for s in evidence_set.sources},
+            } if evidence_set is not None else None,
             "platform": platform.platform(),
         },
     )
