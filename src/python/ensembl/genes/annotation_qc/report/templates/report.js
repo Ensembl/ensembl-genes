@@ -550,7 +550,50 @@
     s.appendChild(el("p", { class: "muted", text: "Full comparator bundle: " + ((m.summary || {}).bundle || "comparisons/pairwise") }));
   });
 
-  section("methods", "10. Methods, definitions and provenance", "Every definition used, the parameters, the implementation identity of each module and of this report.", (s) => {
+  section("evidence", "10. Biological evidence", "Optional evidence supplied with the assessment (never needed by the basic assessment). This version registers sources only: availability and registration are shown; no support value is reported.", (s) => {
+    const ev = DATA.manifest.evidence;
+    if (!ev || !ev.supplied) {
+      s.appendChild(el("div", { class: "banner", text: "No biological evidence supplied." + (ev ? ""
+        : " This bundle (schema " + DATA.manifest.bundle_schema_version + ") was written before evidence support.") }));
+      return;
+    }
+    const c = ev.counts || {};
+    s.appendChild(el("div", { class: "banner", text: "Evidence registered; biological assessment not yet implemented. "
+      + "Registration records file identity only (existence, size, SHA-256, declared metadata). Contents were not read, "
+      + "so no source is described as verified or usable, and missing or unregistered evidence is never zero support." }));
+    const failed = Object.entries(ev.failed_sources || {});
+    if (failed.length) s.appendChild(el("div", { class: "banner failed" }, "Source registration failed: ",
+      el("span", { class: "mono", text: failed.map(([k, v]) => k + " (" + v + ")").join(", ") })));
+    s.appendChild(el("div", { class: "grid" },
+      textTile("Sources supplied", fmtInt(c.sources || 0), Object.entries(c.by_type || {}).map(([k, v]) => k + " " + v).join(", ")),
+      textTile("Registered", fmtInt(c.registered || 0), "file identity observed; contents not read"),
+      textTile("Registration failed", fmtInt(c.registration_failed || 0)),
+      textTile("Unusable", fmtInt(c.unusable || 0), "registration failed or empty"),
+      textTile("Duplicate content", fmtInt(c.duplicate_content || 0), "kept; never counted twice"),
+      textTile("Missing interpretation-critical metadata", fmtInt(c.with_missing_critical || 0), "sources")));
+    const E = DATA.evidence || {};
+    s.appendChild(el("h3", { text: "Sources" }));
+    const srcRows = (E.sources || []).map((r) => Object.assign({}, r, { limitations: [r.limitations_declared, r.limitations_derived].filter((x) => x).join(";") }));
+    s.appendChild(searchTable(["source_id", "type", "format", "level", "registration_status", "registration_reason", "usability", "declared_checksum",
+      "duplicate_of", "material_group", "derived_from", "missing_critical", "limitations"], srcRows, {
+      filters: ["type", "registration_status", "usability"], mono: ["source_id"], what: "sources",
+      render: { registration_status: (r) => pill(r.registration_status), usability: (r) => pill(r.usability) } }));
+    if (E.relations) {
+      s.appendChild(el("h3", { text: "Relation to this annotation" }));
+      s.appendChild(el("p", { class: "muted", text: "Declared use of each source to build this annotation. Unknown is never shown as independent." }));
+      s.appendChild(table(["source_id", "level", "relation", "relation_matched_by", "generation_independence", "annotation_identity_declared", "attachment"],
+        E.relations, { mono: ["source_id"] }));
+    }
+    s.appendChild(el("h3", { text: "Checks by stage" }));
+    s.appendChild(el("p", { class: "muted", text: "not_performed: the check exists but needs a content reader that is not implemented yet (evidence/checks.tsv lists each one)." }));
+    s.appendChild(table(["stage", "result", "checks"], E.check_counts || [], { numeric: ["checks"] }));
+    const impl = ev.registration_implementation || {};
+    s.appendChild(el("p", { class: "muted", text: "Evidence set " + (ev.evidence_set_id || "").slice(0, 16) + "; evidence definitions "
+      + ((ev.policy || {}).definition_version || "?") + ", policy " + ((ev.policy || {}).policy_id || "").slice(0, 16)
+      + "; registration implementation " + (impl.fingerprint || "").slice(0, 16) + " (" + ((impl.registry || {}).status || "?") + ")." }));
+  });
+
+  section("methods", "11. Methods, definitions and provenance", "Every definition used, the parameters, the implementation identity of each module and of this report.", (s) => {
     s.appendChild(el("h3", { text: "Parameters" }));
     const params = Object.entries(DATA.manifest.parameters || {}).map(([k, v]) => ({ parameter: k, value: typeof v === "string" ? v : JSON.stringify(v) }));
     s.appendChild(table(["parameter", "value"], params, { mono: ["value"] }));

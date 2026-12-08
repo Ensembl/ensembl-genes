@@ -81,6 +81,8 @@ h3 { font-size: 14px; margin: 18px 0 6px; }
 .pill.warning::before { color: var(--serious); content: "!"; }
 .pill.info::before { color: var(--series-1); content: "i"; }
 .pill.verified::before, .pill.declared::before { color: var(--good); content: "\2714"; }
+.pill.registered::before, .pill.not_determined::before { color: var(--neutral); content: "\25CB"; }
+.pill.unusable::before { color: var(--critical); content: "\2716"; }
 .pill.inferred::before { color: var(--series-1); content: "\2248"; }
 .pill.unresolved::before { color: var(--warning); content: "?"; }
 .pill.current_checkout::before { color: var(--series-1); content: "\2248"; }

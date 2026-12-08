@@ -2,7 +2,7 @@
 Portable HTML report of an assessment result bundle.
 
 Reads the bundle only (manifest.json, validation.json, metric_definitions.json,
-metrics.tsv, distributions/, diagnostics/, features/, run_info.json); it opens
+metrics.tsv, distributions/, diagnostics/, features/, evidence/, run_info.json); it opens
 no database, starts no server and recomputes nothing. Values are embedded as
 written in the bundle; the page's script only selects and formats them. The
 output is one self-contained HTML file (inline CSS and JavaScript, no external
@@ -36,6 +36,11 @@ DIAGNOSTIC_CAP = 2000
 EXAMPLE_CAP = 500
 GAP_EXAMPLES_PER_CATEGORY = 25
 SEQUENCE_CAP = 1000
+EVIDENCE_SOURCE_COLUMNS = [
+    "source_id", "type", "format", "level", "file_name", "bytes", "registration_status", "registration_reason",
+    "processing_state", "usability", "usability_reason", "declared_checksum", "duplicate_of", "material_group",
+    "derived_from", "missing_critical", "limitations_declared", "limitations_derived",
+]
 
 
 def _records(frame: pd.DataFrame) -> list[dict]:
@@ -130,6 +135,19 @@ def load(bundle: Path) -> dict:
     if sequences is not None:
         tables["assembly_sequences"] = _table(sequences, None, SEQUENCE_CAP)
 
+    evidence = None
+    sources = _read(bundle / "evidence" / "sources.tsv")
+    if sources is not None:  # schema 1.1 with --evidence; 1.0 bundles and no-evidence runs have none
+        checks = _read(bundle / "evidence" / "checks.tsv")
+        relations = _read(bundle / "evidence" / "relations.tsv")
+        counts = checks.groupby(["stage", "result"], sort=True).size() if checks is not None else None
+        evidence = {
+            "sources": _records(sources[[c for c in EVIDENCE_SOURCE_COLUMNS if c in sources.columns]]),
+            "relations": _records(relations) if relations is not None else None,
+            "check_counts": [{"stage": k[0], "result": k[1], "checks": int(n)} for k, n in counts.items()]
+            if counts is not None else [],
+        }
+
     definition_list = [
         {k: m.get(k, "") for k in ("metric_id", "module", "name", "unit", "kind", "population", "definition",
                                    "applicability", "definition_status")}
@@ -156,6 +174,7 @@ def load(bundle: Path) -> dict:
         "tables": tables,
         "run_info": run_info,
         "scopes": scopes,
+        "evidence": evidence,
     }
 
 
