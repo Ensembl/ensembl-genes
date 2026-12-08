@@ -158,7 +158,13 @@ def test_builder_uses_assembly_uuid_and_omits_missing_metadata(tmp_path: Path) -
     ) == 0
     record = json.loads(output.read_text())[0]
     assert record["assembly_uuid"] == "assembly-uuid"
+    assert record["user"] == "jackt"
     assert record["track_metadata_payload"]["target_genome"]["assembly_uuid"] == "assembly-uuid"
+    assert record["track_metadata_payload"]["selection_hierarchy"] == [
+        "tissue",
+        "biosample",
+        "run",
+    ]
     metadata = record["track_metadata_payload"]["metadata"]
     assert metadata["Track type"] == {
         "value": "Coverage forward",
@@ -199,6 +205,7 @@ def test_aggregate_display_label_and_track_level() -> None:
     assert missing == []
     payload = record["track_metadata_payload"]
     assert payload["display_label"] == "Blood Immune - Coverage forward"
+    assert payload["selection_hierarchy"] == ["tissue"]
     assert payload["metadata"]["Track level"] == {
         "value": "Aggregate",
         "filter_type": "core",

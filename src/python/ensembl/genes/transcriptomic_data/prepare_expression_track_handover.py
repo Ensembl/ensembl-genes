@@ -390,7 +390,11 @@ def make_payload(
             "run_accessions": runs,
             "aggregate_id": entity_id or None,
         },
-        "selection_hierarchy": ["tissue"] if selection_level == "tissue" else ["run"],
+        "selection_hierarchy": (
+            ["tissue"]
+            if selection_level == "tissue"
+            else ["tissue", "biosample", "run"]
+        ),
     }
 
 
@@ -582,7 +586,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--report-out", type=Path, required=True)
     parser.add_argument("--team", default="genebuild")
-    parser.add_argument("--user", default="expression-tracks")
+    parser.add_argument("--user", default="jackt")
     parser.add_argument("--core-fields", default=",".join(DEFAULT_CORE_FIELDS))
     parser.add_argument("--extra-fields", default=",".join(DEFAULT_EXTRA_FIELDS))
     return parser.parse_args(argv)
