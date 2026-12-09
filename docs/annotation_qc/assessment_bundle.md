@@ -23,7 +23,7 @@ database, a server or the network.
   features/<module>.<table>.tsv.gz    per-feature tables (one row per sequence, transcript, gap ...)
   comparisons/pairwise/               the comparator's own bundle (only with --reference)
   comparisons/pairwise.log            comparator stdout/stderr
-  evidence/                           registered evidence sources (only with --evidence)
+  evidence/                           registered (and, for formats with a reader, read) evidence sources (only with --evidence)
   report.html                         portable report (unless --no-report)
 ```
 
@@ -217,18 +217,53 @@ one or more evidence manifests (`evidence_manifest/1.0`, JSON; schema in
 type/format table and policy in `assessment/data/evidence_spec.json`). The basic
 assessment never needs evidence. `python -m
 ensembl.genes.annotation_qc.assessment.evidence.cli check --evidence M ...
-[--genome G] [--annotation A] [--outdir D]` runs the same loading and
-registration without assessing (not an `annotation-qc` subcommand yet: the
-top-level `cli.py` belongs to the comparator's registered scheme-2 identity).
+[--genome G] [--annotation A] [--outdir D]` runs the same loading,
+registration and reading without assessing (not an `annotation-qc` subcommand
+yet: the top-level `cli.py` belongs to the comparator's registered scheme-2
+identity). Without `--genome` the sources are read but not placed on an
+assembly (`processing_state` `read`, `usability` `not_determined`).
 
-**This version registers sources only.** For every source it records file
-identity (existence, kind, readability, size, SHA-256 or directory-tree digest,
-declared checksum, duplicate content), the declared metadata, missing
-interpretation-critical fields, limitation codes, material groups and lineage.
-Evidence contents are not read: no record is parsed, no compatibility with the
-FASTA or annotation is established from content, and no evidence metric row is
-written. A registered source has `processing_state` `registered` and
-`usability` `not_determined`; it is never described as verified or usable.
+**Registration** (every source) records file identity (existence, kind,
+readability, size, SHA-256 or directory-tree digest, declared checksum,
+duplicate content), the declared metadata, missing interpretation-critical
+fields, limitation codes, material groups and lineage. A source that is only
+registered has `processing_state` `registered` and `usability`
+`not_determined`; it is never described as verified or usable.
+
+**Reading** (definition `2026-12.e2`; formats with a reader: `star_sj` only)
+parses and validates each registered source, places every record on the
+assessed FASTA and gives it one outcome: `accepted`, `rejected` (invalid line,
+duplicate, motif/strand inconsistency, out of bounds, declared sequence differs)
+or `unresolved` (sequence not in the FASTA, or no FASTA). Nothing is dropped:
+`records_read = records_accepted + records_rejected + records_unresolved`.
+No read-count, overhang or other threshold is applied, observations are never
+summed or pooled, and **no evidence metric row is written**: `usability`
+(`usable`, `usable_with_limitations`, `incompatible`, `unusable`,
+`not_determined`) describes the content and its assembly compatibility only,
+never support for the annotation. Each source is read in isolation: a reader
+error or an unreadable file marks that source `read_failed` and the assessment
+continues; M1 values never depend on evidence.
+
+STAR `SJ.out.tab` (`star_sj/1`): all nine columns are kept (`seqname`, `start`,
+`end`, `strand_code` 0/1/2 with `strand` `.`/`+`/`-`, `motif_code` and `motif`,
+`star_annotated`, `unique_reads`, `multimapping_reads`, `max_overhang`), plus
+`intron_length`. Columns 2-3 are held zero-based half-open internally and
+written one-based inclusive (so `start`/`end` equal STAR's columns). An
+undefined strand stays `.` and is never assigned to both strands. Plain and
+gzip/BGZF files are read; bzip2, xz and zstd are refused (`read_failed`).
+Duplicates of a junction (seqname, start, end) are never summed: identical
+copies keep the lowest line, conflicting copies are all rejected.
+
+Assembly compatibility per source (`assembly_compatibility`, strongest that
+holds): `fasta_identity_verified` (declared `assembly.fasta.sha256` is the
+assessed FASTA), `sequence_identity_verified` (declared per-sequence MD5 in
+`assembly.sequence_digests` match), `sequence_dictionary_compatible` (declared
+names and lengths match), `coordinates_compatible` (names found, coordinates in
+bounds; **identity not established**), `partial`, `incompatible`,
+`not_applicable` (no records), `not_checked` (no FASTA). Evidence sequence names
+are mapped with `assembly.seqname_map` (the `--seqname-map` format). A
+declaration contradicted by content is kept and flagged, never overridden. The
+sample's strain is recorded separately and never used for compatibility.
 
 An invalid manifest (structure, unknown fields, type/format combination,
 missing `selection.run_id` for a container format, duplicate or reserved ids,
@@ -239,19 +274,42 @@ recorded with `registration_status` `failed`.
 
 ```
 evidence/
-  sources.tsv                 evidence_sources/1.0       one row per source (annotation-independent)
+  sources.tsv                 evidence_sources/1.1       one row per source (annotation-independent); 1.1 adds records_read,
+                                                         records_valid, records_invalid, records_accepted, records_rejected,
+                                                         records_unresolved, assembly_compatibility, assembly_identity_basis
   checks.tsv                  evidence_checks/1.0        one row per source x check: stage registration | content | assembly;
                                                          result pass | fail | warn | not_declared | not_performed | not_applicable
   relations.tsv               evidence_relations/1.0     per source, relative to THIS annotation: declared relation
                                                          (yes/no/probable/unknown), generation independence, declared identity
   evidence_set.json           evidence_set/1.0           canonical source records, evidence_set_id, material groups, lineage
-  evidence_definitions.json   evidence_definitions/1.0   copy of evidence_spec.json (definition 2026-12.e1)
+  evidence_definitions.json   evidence_definitions/1.0   copy of evidence_spec.json (definition 2026-12.e2)
+  source_profiles.tsv         evidence_source_profiles/1.0   per read source: source_id, reader, section, key, value
+                                                         (counts, strand / motif distributions, nearest-rank quantiles of
+                                                         reads, overhang and intron length, reasons; descriptive only)
+  sequence_compatibility.tsv.gz evidence_sequence_compatibility/1.0  per read source x FASTA sequence (and unresolved
+                                                         evidence sequence): observations, accepted / rejected / unresolved,
+                                                         declared length / MD5 agreement, search_status (observed,
+                                                         searched_none_observed, not_searched, unknown_none_observed,
+                                                         observed_not_in_assembly); only when a FASTA was supplied
+  observations/star_sj.tsv.gz evidence_observations_star_sj/1.0  every valid STAR record: the nine fields, seqid
+                                                         (mapped FASTA name), placement, record_status, reason
+  observations/star_sj.invalid.tsv evidence_invalid_records/1.0  every invalid line: line, reasons, field count,
+                                                         SHA-256 and a 200-character excerpt of the raw line
 ```
+
+The reader files are written only when a source of that format was read.
+`content_sha256` (sources.tsv) is the normalised content identity of a read
+source, kept beside the file `sha256`: for STAR, SHA-256 of
+`star_sj_canonical/1` and the sorted canonical records (invalid lines by the
+SHA-256 of their raw text), independent of compression, line order and line
+endings, and recomputable from the observation tables.
 
 Everything in `evidence/` except `relations.tsv` depends only on the manifests,
 the source files and (for `checks.tsv`) the assessed FASTA, so it is
 byte-identical in bundles of different annotations of the same assembly.
-Three identities are kept apart: the assembly (`manifest.evidence.assembly_identity`:
+Five identities are kept apart: the source file (`sha256`), its normalised
+content (`content_sha256`), the reader implementation (`content_reader`,
+`manifest.evidence.reader_implementations`), the assembly (`manifest.evidence.assembly_identity`:
 FASTA SHA-256 and a digest of sorted sequence names and lengths), the evidence
 set (`evidence_set_id`: SHA-256 of the canonical source records, independent of
 paths, annotation and assembly) and the evidence-assessment policy
@@ -261,6 +319,10 @@ annotation generation (`relations.tsv`) are separate: a source with an unknown
 relation is never shown as independent.
 
 The registration code has its own scheme-3 identity (`evidence_registration`,
-recorded in `manifest.evidence.registration_implementation`); it and the
-evidence data files are also in the bundle writer's closure, and in no M1
-module closure.
+recorded in `manifest.evidence.registration_implementation`), and so has each
+reader (`ev_star_sj`: the reader, `compatibility.py` and `reading.py`, recorded
+in `manifest.evidence.reader_implementations` and in sources.tsv
+`content_reader`). They and the evidence data files are in the bundle writer's
+closure, and in no M1 module closure. `manifest.evidence.reading` holds the
+run-level reading counts (sources read, read failures, usability,
+compatibility levels, record outcomes).
