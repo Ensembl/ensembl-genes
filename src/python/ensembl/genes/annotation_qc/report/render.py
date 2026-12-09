@@ -40,7 +40,22 @@ EVIDENCE_SOURCE_COLUMNS = [
     "source_id", "type", "format", "level", "file_name", "bytes", "registration_status", "registration_reason",
     "processing_state", "usability", "usability_reason", "declared_checksum", "duplicate_of", "material_group",
     "derived_from", "missing_critical", "limitations_declared", "limitations_derived",
+    # evidence_sources/1.1 (absent from 1.0 tables: skipped)
+    "content_reader", "records_read", "records_accepted", "records_rejected", "records_unresolved",
+    "assembly_compatibility", "assembly_identity_basis", "content_sha256", "strain", "assembly_accession_declared",
 ]
+# source_profiles.tsv rows shown as one row per source (section, key) -> column
+EVIDENCE_PROFILE_FIELDS = {
+    ("content", "observations"): "observations", ("content", "distinct_junctions"): "distinct",
+    ("content", "invalid_lines"): "invalid", ("content", "duplicate_exact"): "dup_exact",
+    ("content", "duplicate_conflicting"): "dup_conflicting", ("content", "sequence_regions_observed"): "regions",
+    ("strand", "+"): "strand_plus", ("strand", "-"): "strand_minus", ("strand", "."): "strand_undefined",
+    ("motif", "0:non_canonical"): "non_canonical", ("motif", "1:GT/AG"): "GT/AG", ("motif", "2:CT/AC"): "CT/AC",
+    ("content", "multimapping_only_observations"): "multimap_only",
+    ("unique_reads", "median"): "unique_median", ("unique_reads", "p90"): "unique_p90", ("unique_reads", "max"): "unique_max",
+    ("multimapping_reads", "max"): "multi_max", ("max_overhang", "median"): "overhang_median",
+    ("max_overhang", "max"): "overhang_max", ("intron_length", "min"): "intron_min", ("intron_length", "max"): "intron_max",
+}
 
 
 def _records(frame: pd.DataFrame) -> list[dict]:
@@ -141,7 +156,14 @@ def load(bundle: Path) -> dict:
         checks = _read(bundle / "evidence" / "checks.tsv")
         relations = _read(bundle / "evidence" / "relations.tsv")
         counts = checks.groupby(["stage", "result"], sort=True).size() if checks is not None else None
+        profiles = _read(bundle / "evidence" / "source_profiles.tsv")
+        profile_rows = []
+        if profiles is not None and len(profiles):
+            for source_id, group in profiles.groupby("source_id", sort=True):
+                values = {(r.section, r.key): r.value for r in group.itertuples()}
+                profile_rows.append({"source_id": source_id, **{name: values.get(key) for key, name in EVIDENCE_PROFILE_FIELDS.items()}})
         evidence = {
+            "profiles": profile_rows,
             "sources": _records(sources[[c for c in EVIDENCE_SOURCE_COLUMNS if c in sources.columns]]),
             "relations": _records(relations) if relations is not None else None,
             "check_counts": [{"stage": k[0], "result": k[1], "checks": int(n)} for k, n in counts.items()]
