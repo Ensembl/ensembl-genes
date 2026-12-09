@@ -302,7 +302,10 @@ The reader files are written only when a source of that format was read.
 source, kept beside the file `sha256`: for STAR, SHA-256 of
 `star_sj_canonical/1` and the sorted canonical records (invalid lines by the
 SHA-256 of their raw text), independent of compression, line order and line
-endings, and recomputable from the observation tables.
+endings, and recomputable from the observation tables. Two sources whose
+files differ but whose `content_sha256` is equal (a plain and a gzip copy) are
+flagged with the check and limitation `duplicate_normalised_content`; identical
+files are already `duplicate_of` at registration.
 
 Everything in `evidence/` except `relations.tsv` depends only on the manifests,
 the source files and (for `checks.tsv`) the assessed FASTA, so it is
