@@ -1353,6 +1353,229 @@
     "pandas": "3.0.6",
     "python": "3.13.13"
    }
+  },
+  {
+   "build_id": "8b085b7-py3.13-bundle",
+   "commit": "8b085b76f2a1183566c3c1e9fb37b8223e5bd19a",
+   "component": "bundle",
+   "definition_version": "2026-12.2",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 8b085b76f2a1183566c3c1e9fb37b8223e5bd19a",
+     "type": "git_objects"
+    },
+    {
+     "detail": "492 passed, 6 skipped (tests/annotation_qc at 8b085b7, absolute PYTHONPATH)",
+     "type": "tests"
+    },
+    {
+     "detail": "15 M2.1a bundles compared with the M1 closure bundles (D0 x4, zt_reference, zt_ensembl_anno_vs_reference, cat_utr_project_gtf, cat_reference without evidence; the same zt/cat/D0 inputs with STAR evidence): every checksummed M1 output byte-identical, validation.json differing only in bundle_schema_version, six module records and fingerprints equal, verified 41898d3 (milestone2_20261208/m2_1a/regression/closure_comparison.tsv)",
+     "type": "regression"
+    },
+    {
+     "detail": "Z. tritici reference with the STAR manifest assessed twice: 31 files (manifest.json and every checksummed output) byte-identical (m2_1a/regression/repeat.tsv)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "STAR evidence files (sources, checks, profiles, sequence compatibility, observations, invalid records, evidence set) byte-identical for two annotations of one FASTA: D0 GFF3/GTF and Z. tritici reference/Ensembl annotation (m2_1a/regression/cross_annotation.tsv)",
+     "type": "reuse"
+    },
+    {
+     "detail": "records read equal the inventory for the 8 real STAR files (4 Z. tritici, 4 cat): SRR11002781 23954, SRR31679449 21674, SRR31679450 22818, SRR6941156 0, ERR10151793 22, ERR10151794 99, ERR3417923 210029, ERR3417932 220067 (m2_1a/summaries/inventory_comparison.tsv)",
+     "type": "real_data"
+    },
+    {
+     "detail": "M2.1a bundles recording this fingerprint: no_evidence/d0_synthetic/cds_only, no_evidence/d0_synthetic/gff3_no_reference_scoped, no_evidence/d0_synthetic/gff3_with_reference, no_evidence/d0_synthetic/gtf, no_evidence/real_data/cat_reference, no_evidence/real_data/cat_utr_project_gtf, no_evidence/real_data/zt_ensembl_anno_vs_reference, no_evidence/real_data/zt_reference, with_evidence/d0_synthetic/gff3_star, with_evidence/d0_synthetic/gtf_star, with_evidence/real_data/cat_reference_star, with_evidence/real_data/cat_reference_star_digests, with_evidence/real_data/cat_utr_project_gtf_star, with_evidence/real_data/zt_ensembl_anno_star, with_evidence/real_data/zt_reference_star, with_evidence/real_data/zt_reference_star_repeat",
+     "manifests_sha256": {
+      "no_evidence/d0_synthetic/cds_only": "49663014fb0d9575ee5a4681476dc0245e422364ee812597e2f8efd4c1f1cd7d",
+      "no_evidence/d0_synthetic/gff3_no_reference_scoped": "8acfd66fa0d368cb64d21ba37263be2f7f02b3582ae72ca9a203ec5aebeb8cd9",
+      "no_evidence/d0_synthetic/gff3_with_reference": "7f831689d2f7f7c764d6dcaec17ff9764d5f2b5d1824490d4a4fc0ef1e8f0d79",
+      "no_evidence/d0_synthetic/gtf": "f94704b667c215944c929f5c552790a0a66c996b8f92bbb8d449fdce49b3ca5b",
+      "no_evidence/real_data/cat_reference": "24bdcb13ecf93c4006dc2f4ef62ae91a3ae7bc516460f5cfcf88d5e4d52cda89",
+      "no_evidence/real_data/cat_utr_project_gtf": "2f109d05b336bd5e58686589e10d6830a3a9e1aa2b93e2a5ea4c59de77dc40cd",
+      "no_evidence/real_data/zt_ensembl_anno_vs_reference": "b954169383ba1f147d2f5ef6da05a86ee4d17c35154324ca2b479c1c1758334a",
+      "no_evidence/real_data/zt_reference": "fd38238625f451b65a7c73d5e08e2acc7c26680aebcd4102bef309adf48ef5cb",
+      "with_evidence/d0_synthetic/gff3_star": "cfeee798a4e3334f694e0d78408c068f4a4ee06f315e5730076773b7dcc04c9e",
+      "with_evidence/d0_synthetic/gtf_star": "03dd81980273bf7ffb3d095a0af13c7b8e67ed314d40d6685ab8cca4ccdaec31",
+      "with_evidence/real_data/cat_reference_star": "e2a06ab7f41cfabcbfff048d336e34d1006adfadb3a9eed58a25fbe33acaabb3",
+      "with_evidence/real_data/cat_reference_star_digests": "c9dbce92a92949606c220f900bd2dcbeec41917b3d75f8432ff68aad23e5f443",
+      "with_evidence/real_data/cat_utr_project_gtf_star": "147314b9ceef1d0360255ea25633008a9b149242f8120aaba4f00dddf8cd6cd4",
+      "with_evidence/real_data/zt_ensembl_anno_star": "d863594dce9fcb4e4ab3598ca6f6bd385b4a8b57a653231359bb95a89aa41f69",
+      "with_evidence/real_data/zt_reference_star": "fbd17a90ec577dfd9d9a616c7983d0bf70f968427ac5afc084a73c059acdea70",
+      "with_evidence/real_data/zt_reference_star_repeat": "fbd17a90ec577dfd9d9a616c7983d0bf70f968427ac5afc084a73c059acdea70"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "49aaf309e08ba5dba86a17722a9a00c7bd23ff00ec2dad9912840fbc80063142",
+   "notes": "Unified annotation QC M2.1a: bundle writer (schema 1.1: optional evidence registration and STAR reading; M1 outputs unchanged).",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/assembly.py": "08a9572d8d32626321a5a3f689dca12622d00f98218d923f04945350b0264147",
+    "assessment/cds_integrity.py": "9b0b3edcb4c933a42fbeb3b94e67a56e7059772899864c0767d3c24b78fa3b3d",
+    "assessment/components.py": "3219f35b0f30a2c961edecf7e0b547bcc83efab09501ab9349723472410fd261",
+    "assessment/composition.py": "4323d174cfcd94a3ad045e63b606c82cbd42d4ac5f109eef4df49fa1832b5ec5",
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/biotype_classes.json": "a4a527f5075babcee61cb2a64e4ce5b01287bc05e39a6593e2308c01dfdf804f",
+    "assessment/data/evidence_manifest.schema.json": "97617b04de914a556cff25045d2e941ff133fb1f270658e58ba2a33c9b89b696",
+    "assessment/data/evidence_spec.json": "a1c7884f1c5632c9a5bc85da008a328386168c0ff3eddf477ff74cbbcf05c8b1",
+    "assessment/data/metric_spec.json": "7ea1d9f81f011d97f3b7a3884b2aa9ab25609bb0fd96763cd9c0d9cbd3196a39",
+    "assessment/definitions.py": "34167e848a667bd5589cb02f27e2f5453589fd409f3fca77033105cdb4e11328",
+    "assessment/evidence/compatibility.py": "437329e21fa9af4ce8b430dabba2d4747a990d488a6bcba8478116b9cc56f759",
+    "assessment/evidence/manifest.py": "8411b6bc262b02bb3f0dfcd30f555819a03f3d1b65cc012dec51bcba6721acff",
+    "assessment/evidence/readers/__init__.py": "233d4a97b10d7185515f1dc9f838334d15ceeb04a109abf6fae9b086d8dd3f20",
+    "assessment/evidence/readers/star_sj.py": "c1d71620f8bbe36eea5b2ba851298aa909570c8c84954268451ed5e99149f03c",
+    "assessment/evidence/reading.py": "57eda67eab39efde9add519f9bd4974b8a638576a8ec399afe6bd1a847a6c651",
+    "assessment/evidence/registration.py": "5a04631d8f4f9a10e54f2e47f5d1975839be5fe000331e7d14818c7e2cd860a4",
+    "assessment/gaps.py": "b35e1aba37cd0aa7b9298fbea097fec460e9e2175927ac1e0ce40bc1f2c3cc7c",
+    "assessment/genome.py": "0ba0e611b7d3a04f069d36362daa9893be333ce8c496b2831c1d59ac126c5ae1",
+    "assessment/model.py": "7ea196e7d7c2e59b234ac96a104fed7949a5da59a1fdc31f63eb1c596a86f0d5",
+    "assessment/reference.py": "43e9549179bcdc5f03b99b7088dbd61a255f5bc635745bf439200d32203d5a42",
+    "assessment/runner.py": "93735c8223dcac99971dc36c30b0eb573bce59a57d1b1243b671d5aacb70df55",
+    "assessment/structure.py": "765c9b3be065916ce37f743fa0342272bf23079f754f1385749f75a2be808168",
+    "assessment/validity.py": "5115c09844bcdee131046d007669ce58e93b782296a593753e3f4c2b594a63ac",
+    "benchmark/contract_reader.py": "ca460fc518eef3cd539c7dd1cf3789d64befc9a6fd9b58fc6d9b8af7c0db514a",
+    "benchmark/registry.py": "3385fcb5d30fd3fb28261d9ae7ba5c359f4d97ef90eec294b56ffdfe685f2624",
+    "identity.py": "33a07ce0653c404bdea083092b0f62729521b41a9bbfe68eae84ec1b1afd6e3b",
+    "metrics/events.py": "278ef25ed51d6315fc8e0a5f45ec5d1fc4ee208df8aaf1a63a39fb7bf90a9b0d",
+    "metrics/pairwise/classify.py": "c197689f9567e45db944fde7787b45138c59085c53b12ea237f12489395f9446",
+    "metrics/pairwise/contract.py": "86c64bd997f6f491fa104b2d697737268e1d07cb53563d402618df09bc316290",
+    "metrics/pairwise/matching.py": "1d3e8e11a14888712942a18d0610fdf38ad6c8c0de312e857bef6db7d5b41a15",
+    "metrics/pairwise/splice.py": "747b4d78629253a4c0429d7e2cbc106c584e742cbbeebf0fb8eb89c49d3917cf",
+    "metrics/pairwise/stop_codons.py": "84217501ad1db51680a7bcbabfef099e186a463a7aa44772367d92e11eef618a",
+    "metrics/pairwise/summary.py": "56f35a173e7d1e57a6128b63efe6495f9338042d228d4d973f2a1ed983adc2d3",
+    "parsers/annotation.py": "cc5b485658bf1737315c91c03982c75ad476d98e9c85d999bbd79cafaef3b7fb",
+    "parsers/annotation_normalise.py": "8913784c5b81f6049996d692065c53bbe8b8b5c4767ff3bfcac8e19daae01fcb"
+   },
+   "versions": {
+    "biopython": "1.88",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "pyranges1": "1.4.5",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "8b085b7-py3.13-evidence_registration",
+   "commit": "8b085b76f2a1183566c3c1e9fb37b8223e5bd19a",
+   "component": "evidence_registration",
+   "definition_version": "2026-12.e2",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 8b085b76f2a1183566c3c1e9fb37b8223e5bd19a",
+     "type": "git_objects"
+    },
+    {
+     "detail": "492 passed, 6 skipped (tests/annotation_qc at 8b085b7, absolute PYTHONPATH)",
+     "type": "tests"
+    },
+    {
+     "detail": "15 M2.1a bundles compared with the M1 closure bundles (D0 x4, zt_reference, zt_ensembl_anno_vs_reference, cat_utr_project_gtf, cat_reference without evidence; the same zt/cat/D0 inputs with STAR evidence): every checksummed M1 output byte-identical, validation.json differing only in bundle_schema_version, six module records and fingerprints equal, verified 41898d3 (milestone2_20261208/m2_1a/regression/closure_comparison.tsv)",
+     "type": "regression"
+    },
+    {
+     "detail": "Z. tritici reference with the STAR manifest assessed twice: 31 files (manifest.json and every checksummed output) byte-identical (m2_1a/regression/repeat.tsv)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "STAR evidence files (sources, checks, profiles, sequence compatibility, observations, invalid records, evidence set) byte-identical for two annotations of one FASTA: D0 GFF3/GTF and Z. tritici reference/Ensembl annotation (m2_1a/regression/cross_annotation.tsv)",
+     "type": "reuse"
+    },
+    {
+     "detail": "records read equal the inventory for the 8 real STAR files (4 Z. tritici, 4 cat): SRR11002781 23954, SRR31679449 21674, SRR31679450 22818, SRR6941156 0, ERR10151793 22, ERR10151794 99, ERR3417923 210029, ERR3417932 220067 (m2_1a/summaries/inventory_comparison.tsv)",
+     "type": "real_data"
+    },
+    {
+     "detail": "M2.1a bundles recording this fingerprint: with_evidence/d0_synthetic/gff3_star, with_evidence/d0_synthetic/gtf_star, with_evidence/real_data/cat_reference_star, with_evidence/real_data/cat_reference_star_digests, with_evidence/real_data/cat_utr_project_gtf_star, with_evidence/real_data/zt_ensembl_anno_star, with_evidence/real_data/zt_reference_star, with_evidence/real_data/zt_reference_star_repeat",
+     "manifests_sha256": {
+      "with_evidence/d0_synthetic/gff3_star": "cfeee798a4e3334f694e0d78408c068f4a4ee06f315e5730076773b7dcc04c9e",
+      "with_evidence/d0_synthetic/gtf_star": "03dd81980273bf7ffb3d095a0af13c7b8e67ed314d40d6685ab8cca4ccdaec31",
+      "with_evidence/real_data/cat_reference_star": "e2a06ab7f41cfabcbfff048d336e34d1006adfadb3a9eed58a25fbe33acaabb3",
+      "with_evidence/real_data/cat_reference_star_digests": "c9dbce92a92949606c220f900bd2dcbeec41917b3d75f8432ff68aad23e5f443",
+      "with_evidence/real_data/cat_utr_project_gtf_star": "147314b9ceef1d0360255ea25633008a9b149242f8120aaba4f00dddf8cd6cd4",
+      "with_evidence/real_data/zt_ensembl_anno_star": "d863594dce9fcb4e4ab3598ca6f6bd385b4a8b57a653231359bb95a89aa41f69",
+      "with_evidence/real_data/zt_reference_star": "fbd17a90ec577dfd9d9a616c7983d0bf70f968427ac5afc084a73c059acdea70",
+      "with_evidence/real_data/zt_reference_star_repeat": "fbd17a90ec577dfd9d9a616c7983d0bf70f968427ac5afc084a73c059acdea70"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "544e4bbc1f15736fbef7bdf5949c3fe5cd34ae60bf393d6f52702550a9d8d91c",
+   "notes": "Unified annotation QC M2.1a: evidence manifests and source registration (file identity), with the M2.1a reader hooks.",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/evidence_manifest.schema.json": "97617b04de914a556cff25045d2e941ff133fb1f270658e58ba2a33c9b89b696",
+    "assessment/data/evidence_spec.json": "a1c7884f1c5632c9a5bc85da008a328386168c0ff3eddf477ff74cbbcf05c8b1",
+    "assessment/evidence/manifest.py": "8411b6bc262b02bb3f0dfcd30f555819a03f3d1b65cc012dec51bcba6721acff",
+    "assessment/evidence/registration.py": "5a04631d8f4f9a10e54f2e47f5d1975839be5fe000331e7d14818c7e2cd860a4"
+   },
+   "versions": {
+    "pandas": "3.0.6",
+    "python": "3.13.13"
+   }
+  },
+  {
+   "build_id": "8b085b7-py3.13-ev_star_sj",
+   "commit": "8b085b76f2a1183566c3c1e9fb37b8223e5bd19a",
+   "component": "ev_star_sj",
+   "definition_version": "2026-12.e2",
+   "evidence": [
+    {
+     "detail": "every listed file hash equals the file in commit 8b085b76f2a1183566c3c1e9fb37b8223e5bd19a",
+     "type": "git_objects"
+    },
+    {
+     "detail": "492 passed, 6 skipped (tests/annotation_qc at 8b085b7, absolute PYTHONPATH)",
+     "type": "tests"
+    },
+    {
+     "detail": "15 M2.1a bundles compared with the M1 closure bundles (D0 x4, zt_reference, zt_ensembl_anno_vs_reference, cat_utr_project_gtf, cat_reference without evidence; the same zt/cat/D0 inputs with STAR evidence): every checksummed M1 output byte-identical, validation.json differing only in bundle_schema_version, six module records and fingerprints equal, verified 41898d3 (milestone2_20261208/m2_1a/regression/closure_comparison.tsv)",
+     "type": "regression"
+    },
+    {
+     "detail": "Z. tritici reference with the STAR manifest assessed twice: 31 files (manifest.json and every checksummed output) byte-identical (m2_1a/regression/repeat.tsv)",
+     "type": "reproducibility"
+    },
+    {
+     "detail": "STAR evidence files (sources, checks, profiles, sequence compatibility, observations, invalid records, evidence set) byte-identical for two annotations of one FASTA: D0 GFF3/GTF and Z. tritici reference/Ensembl annotation (m2_1a/regression/cross_annotation.tsv)",
+     "type": "reuse"
+    },
+    {
+     "detail": "records read equal the inventory for the 8 real STAR files (4 Z. tritici, 4 cat): SRR11002781 23954, SRR31679449 21674, SRR31679450 22818, SRR6941156 0, ERR10151793 22, ERR10151794 99, ERR3417923 210029, ERR3417932 220067 (m2_1a/summaries/inventory_comparison.tsv)",
+     "type": "real_data"
+    },
+    {
+     "detail": "M2.1a bundles recording this fingerprint: with_evidence/d0_synthetic/gff3_star, with_evidence/d0_synthetic/gtf_star, with_evidence/real_data/cat_reference_star, with_evidence/real_data/cat_reference_star_digests, with_evidence/real_data/cat_utr_project_gtf_star, with_evidence/real_data/zt_ensembl_anno_star, with_evidence/real_data/zt_reference_star, with_evidence/real_data/zt_reference_star_repeat",
+     "manifests_sha256": {
+      "with_evidence/d0_synthetic/gff3_star": "cfeee798a4e3334f694e0d78408c068f4a4ee06f315e5730076773b7dcc04c9e",
+      "with_evidence/d0_synthetic/gtf_star": "03dd81980273bf7ffb3d095a0af13c7b8e67ed314d40d6685ab8cca4ccdaec31",
+      "with_evidence/real_data/cat_reference_star": "e2a06ab7f41cfabcbfff048d336e34d1006adfadb3a9eed58a25fbe33acaabb3",
+      "with_evidence/real_data/cat_reference_star_digests": "c9dbce92a92949606c220f900bd2dcbeec41917b3d75f8432ff68aad23e5f443",
+      "with_evidence/real_data/cat_utr_project_gtf_star": "147314b9ceef1d0360255ea25633008a9b149242f8120aaba4f00dddf8cd6cd4",
+      "with_evidence/real_data/zt_ensembl_anno_star": "d863594dce9fcb4e4ab3598ca6f6bd385b4a8b57a653231359bb95a89aa41f69",
+      "with_evidence/real_data/zt_reference_star": "fbd17a90ec577dfd9d9a616c7983d0bf70f968427ac5afc084a73c059acdea70",
+      "with_evidence/real_data/zt_reference_star_repeat": "fbd17a90ec577dfd9d9a616c7983d0bf70f968427ac5afc084a73c059acdea70"
+     },
+     "type": "real_data"
+    }
+   ],
+   "fingerprint": "c79d7e9e7ae123bf88ac924f8603c469fa9a96ea9e2772beb53fd1a1f047f326",
+   "notes": "Unified annotation QC M2.1a: STAR SJ.out.tab reader star_sj/1: parse, validate, normalise and place on the assembly (no threshold, no pooling, no support metric).",
+   "scheme": "annotation_qc_static_closure/3",
+   "source_files": {
+    "assessment/contract.py": "4f6b11cba604c1ceaa0f1cbdc3b6584712873c0f0d06aa3325524321f2b409ed",
+    "assessment/data/evidence_manifest.schema.json": "97617b04de914a556cff25045d2e941ff133fb1f270658e58ba2a33c9b89b696",
+    "assessment/data/evidence_spec.json": "a1c7884f1c5632c9a5bc85da008a328386168c0ff3eddf477ff74cbbcf05c8b1",
+    "assessment/evidence/compatibility.py": "437329e21fa9af4ce8b430dabba2d4747a990d488a6bcba8478116b9cc56f759",
+    "assessment/evidence/readers/__init__.py": "233d4a97b10d7185515f1dc9f838334d15ceeb04a109abf6fae9b086d8dd3f20",
+    "assessment/evidence/readers/star_sj.py": "c1d71620f8bbe36eea5b2ba851298aa909570c8c84954268451ed5e99149f03c",
+    "assessment/evidence/reading.py": "57eda67eab39efde9add519f9bd4974b8a638576a8ec399afe6bd1a847a6c651"
+   },
+   "versions": {
+    "pandas": "3.0.6",
+    "python": "3.13.13"
+   }
   }
  ],
  "description": "Comparator builds identified by (fingerprint scheme, fingerprint). Generated with annotation-qc benchmark register-build; every file hash checked against the git objects of the commit.",
