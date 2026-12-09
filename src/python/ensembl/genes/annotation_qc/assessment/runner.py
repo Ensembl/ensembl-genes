@@ -25,6 +25,9 @@ Bundle layout (schema in docs/annotation_qc/assessment_bundle.md):
     comparisons/pairwise/    the comparator bundle (with --reference)
     evidence/                only with --evidence: registered evidence sources
                              (sources, checks, relations, evidence set, definitions)
+                             and, for formats with a reader, the normalised
+                             observations, invalid records, per-sequence
+                             compatibility and source profiles
     report.html              optional, written by the report command
 
 Bundle schema 1.1 (BUNDLE_SCHEMA_VERSION below) adds evidence/ and
@@ -32,6 +35,9 @@ manifest.evidence to 1.0; every 1.0 file and column is unchanged.
 contract.BUNDLE_SCHEMA_VERSION ("1.0") stays the version of the core 1.0 files:
 contract.py belongs to every analytical closure and is deliberately untouched.
 Without --evidence no evidence file is written and no evidence row is added.
+Evidence never adds a metric row and never changes an M1 value: sources are
+registered before the FASTA pass and read after the metrics, each in isolation
+(a failing reader marks its source read_failed; the assessment continues).
 """
 
 from __future__ import annotations
@@ -61,7 +67,9 @@ from ensembl.genes.annotation_qc.assessment import (
     reference,
     validity,
 )
+from ensembl.genes.annotation_qc.assessment.evidence import compatibility as evidence_compatibility
 from ensembl.genes.annotation_qc.assessment.evidence import manifest as evidence_manifest
+from ensembl.genes.annotation_qc.assessment.evidence import reading as evidence_reading
 from ensembl.genes.annotation_qc.assessment.evidence import registration as evidence_registration
 from ensembl.genes.annotation_qc.assessment.cds_integrity import DEFAULT_STOP_THRESHOLD, CdsIntegrity
 from ensembl.genes.annotation_qc.assessment.gaps import DEFAULT_SHORT_GAP_THRESHOLDS, EXCISED_MAX, Gaps
@@ -275,8 +283,17 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
     policy = parse_genetic_code_policy(options.genetic_code, options.genetic_code_overrides)
     cds = CdsIntegrity(model, policy, options.stop_codon_convention, options.stop_convention_threshold)
     gp = Gaps(model, policy, tuple(options.short_gap_thresholds))
+    sequence_md5: dict[str, str] | None = None
+    visitors = [cds.visit, gp.visit]
+    if registration is not None and evidence_reading.needs_md5(registration):
+        sequence_md5 = {}  # only when a source declares sequence digests
+
+        def _md5(sequence):
+            sequence_md5[sequence.name] = evidence_compatibility.sequence_md5(sequence.data)
+
+        visitors.append(_md5)
     t = time.monotonic()
-    stats = genome.scan(options.genome, [cds.visit, gp.visit], options.contig_break_min_n)
+    stats = genome.scan(options.genome, visitors, options.contig_break_min_n)
     timings["genome_scan"] = time.monotonic() - t
     lengths = {s.name: s.length for s in stats}
 
@@ -306,6 +323,19 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
     timings["reference"] = time.monotonic() - t
     for scope_results in results.values():
         _complete(scope_results)
+
+    reading = None
+    if registration is not None:
+        t = time.monotonic()
+        assembly_ctx = evidence_compatibility.Assembly(genome_input["name"], genome_input["sha256"], lengths, sequence_md5)
+        labels = {fmt: components.short(name) for fmt, name in components.READER_COMPONENTS.items()}
+        try:
+            reading = evidence_reading.read(registration, assembly_ctx, labels)
+            errors.update({f"evidence_reader:{k}": v for k, v in reading.errors.items()})
+        except Exception:  # noqa: BLE001 - evidence never stops the assessment
+            errors["evidence_reading"] = traceback.format_exc()
+            reading = None
+        timings["evidence_reading"] = time.monotonic() - t
 
     # -- write ---------------------------------------------------------------
     t = time.monotonic()
@@ -380,8 +410,10 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
     if registration is not None:
         annotation_ident = {"name": annotation_input["name"], "sha256": annotation_input["sha256"]}
         evidence_files = evidence_registration.write(registration, outdir / "evidence", annotation_ident)
+        if reading is not None:
+            evidence_files.update(evidence_reading.write(reading, outdir / "evidence"))
         relations = evidence_registration.relations_table(registration, annotation_ident)
-        evidence_record = evidence_registration.summary(registration, relations)
+        evidence_record = evidence_registration.summary(registration, relations, evidence_reading.summary(registration, reading))
         evidence_record["assembly_identity"] = evidence_registration.assembly_identity(genome_input, lengths)
     timings["write"] = time.monotonic() - t
 
@@ -393,6 +425,15 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             "registry": {k: v for k, v in registry.identify({"implementation": ident}, reg).items()
                          if k in ("status", "build_id", "commit", "reason")},
         }
+        readers = {}
+        for fmt in sorted((reading.readers if reading is not None else {})):
+            rident = components.component(components.READER_COMPONENTS[fmt])
+            readers[fmt] = {
+                **{k: rident[k] for k in ("scheme", "component", "fingerprint")},
+                "registry": {k: v for k, v in registry.identify({"implementation": rident}, reg).items()
+                             if k in ("status", "build_id", "commit", "reason")},
+            }
+        evidence_record["reader_implementations"] = readers
     modules = {}
     for module in components.MODULES:
         result = everything[module]
