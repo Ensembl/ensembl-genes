@@ -329,6 +329,12 @@
      "type": "object",
      "additionalProperties": false,
      "properties": {
+      "version": {
+       "enum": [
+        "detection_limits/1"
+       ],
+       "description": "version of this block; the structured fields below (limits_basis, star) are detection_limits/1"
+      },
       "max_intron_bp": {
        "type": "integer",
        "minimum": 0
@@ -337,14 +343,154 @@
        "type": "integer",
        "minimum": 0
       },
+      "limits_basis": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "min_intron_bp": {
+         "enum": [
+          "run_parameter",
+          "software_default",
+          "unknown"
+         ]
+        },
+        "max_intron_bp": {
+         "enum": [
+          "run_parameter",
+          "software_default",
+          "unknown"
+         ]
+        }
+       },
+       "description": "where a declared length limit comes from: a parameter of the generating run, or the documented default of the declared software version (never the observed range)"
+      },
       "sequences_searched": {
        "type": "array",
        "items": {
         "type": "string"
        }
+      },
+      "star": {
+       "type": "object",
+       "additionalProperties": false,
+       "description": "STAR junction detection settings of the generating run (splice_junctions/star_sj)",
+       "properties": {
+        "noncanonical_filter": {
+         "enum": [
+          "None",
+          "RemoveNoncanonical",
+          "RemoveNoncanonicalUnannotated",
+          "unknown"
+         ],
+         "description": "--outFilterIntronMotifs of the run; unknown when not recorded"
+        },
+        "two_pass_mode": {
+         "enum": [
+          "None",
+          "Basic",
+          "unknown"
+         ]
+        },
+        "sj_output_filters": {
+         "type": "object",
+         "additionalProperties": false,
+         "description": "--outSJfilter* of the run (four values: non-canonical, GT/AG, GC/AG, AT/AC); they do not apply to junctions in the alignment-time junction database",
+         "properties": {
+          "basis": {
+           "enum": [
+            "run_parameter",
+            "software_default",
+            "unknown"
+           ]
+          },
+          "outSJfilterReads": {
+           "enum": [
+            "All",
+            "Unique"
+           ]
+          },
+          "outSJfilterOverhangMin": {
+           "type": "array",
+           "items": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "minItems": 1
+          },
+          "outSJfilterCountUniqueMin": {
+           "type": "array",
+           "items": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "minItems": 1
+          },
+          "outSJfilterCountTotalMin": {
+           "type": "array",
+           "items": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "minItems": 1
+          },
+          "outSJfilterDistToOtherSJmin": {
+           "type": "array",
+           "items": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "minItems": 1
+          },
+          "outSJfilterIntronMaxVsReadN": {
+           "type": "array",
+           "items": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "minItems": 1
+          }
+         }
+        },
+        "junction_database": {
+         "type": "object",
+         "additionalProperties": false,
+         "description": "alignment-time splice-junction database (sjdb): what it contained, so that detectability of junctions STAR filters when unannotated can be decided",
+         "required": [
+          "status"
+         ],
+         "properties": {
+          "status": {
+           "enum": [
+            "none",
+            "annotation",
+            "junction_list",
+            "pass1_junctions",
+            "annotation_and_pass1",
+            "unknown"
+           ],
+           "description": "none: no database (no annotation, no two-pass insertion); annotation: built from the annotation identified below; junction_list: membership given as a list; pass1_junctions: two-pass insertion of the run's own first-pass junctions (membership of unobserved junctions unknown); annotation_and_pass1: both"
+          },
+          "annotation_name": {
+           "type": "string",
+           "minLength": 1
+          },
+          "annotation_sha256": {
+           "$ref": "#/$defs/sha256"
+          },
+          "junction_list": {
+           "type": "string",
+           "minLength": 1,
+           "description": "path (relative to the manifest) of a STAR sjdbList.out.tab-style list: sequence, first intron base, last intron base (one-based), strand (+, - or .)"
+          },
+          "junction_list_sha256": {
+           "$ref": "#/$defs/sha256"
+          }
+         }
+        }
+       }
       }
      },
-     "description": "Limits of the generating run: features outside them are not assessable, not unsupported."
+     "description": "Limits of the generating run (detection_limits/1): features outside them are not assessable, not unsupported. Declared values only: limits are never inferred from the observed range."
     },
     "protein_database": {
      "type": "object",

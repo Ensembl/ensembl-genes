@@ -1,0 +1,109 @@
+{
+ "spec_id": "annotation_qc.evidence.junction_support",
+ "definition_version": "2026-12.j1",
+ "policy_id": "star_junction_support/1",
+ "scope": "Agreement between annotated junction features and accepted STAR SJ.out.tab observations (evidence_observations_star_sj/1.0). Descriptive evidence agreement only: no confidence class, no score, and absence of qualifying support is never evidence that a feature is wrong.",
+ "policy": {
+  "headline_min_unique_reads": 2,
+  "unique_read_levels": [1, 2, 5],
+  "overhang_sensitivity_min_bp": 12,
+  "eligible_usability": ["usable", "usable_with_limitations"],
+  "verified_assembly_compatibility": ["fasta_identity_verified", "sequence_identity_verified"],
+  "scope_blocking_limitations": ["provenance_unverified"],
+  "sensitivity_excluded_limitations": ["low_content", "provenance_unverified"],
+  "undeclared_length_limits": "assessable_qualified"
+ },
+ "policy_options": {
+  "headline_min_unique_reads": "integer >= 1: unique reads (column 7, in the unit of the source) that one observation of one source must reach; never summed across sources",
+  "unique_read_levels": "integers >= 1, reported as threshold sensitivity (the headline is added if missing)",
+  "overhang_sensitivity_min_bp": "integer >= 0: sensitivity requiring max_overhang (column 9) of the same qualifying observation to reach this value; the headline has no overhang minimum",
+  "sensitivity_excluded_limitations": "limitation codes (declared or derived) whose sources are left out of the pooled_all_excluding_flagged stratum",
+  "undeclared_length_limits": "assessable_qualified: a source without declared intron length limits can assess features, and every result carries the qualifier length_limits_not_declared; not_assessable: such features are not assessable (also always reported as the strict_length sensitivity)"
+ },
+ "matching": {
+  "key": "seqid, first intron base, last intron base (one-based inclusive, the bundle convention of features/gaps.tsv.gz and evidence/observations/star_sj.tsv.gz) and strand",
+  "observations": "accepted records only (record_status accepted: valid, not duplicate, motif/strand consistent, inside an assessed sequence); one source has at most one accepted record per coordinate pair (duplicates are rejected by the reader)",
+  "same_strand": "observation strand equals the feature strand: strand-specific support when the unique-read threshold is met",
+  "strand_undefined": "observation strand '.' (STAR strand 0, non-canonical motif): coordinate-only evidence, never strand-specific support, whatever the motif",
+  "opposite_strand": "defined observation strand differs from the feature strand: recorded separately, not a contradiction"
+ },
+ "populations": {
+  "transcript_intron": "distinct annotated transcript introns (gaps category annotated_intron), keyed by seqid, start, end, strand; includes UTR introns and non-coding transcripts; not assumed to be biological splicing (e.g. sequence corrections encoded as introns)",
+  "cds_splice_junction": "distinct annotated introns that separate CDS segments (annotated_intron with separates_cds): a subset of transcript_intron",
+  "unresolved_cds_gap": "distinct CDS gaps of CDS-only models (no exon records): intron or correction cannot be told apart from structure; a matching junction is reported as junction evidence at the gap, not as support of an intron",
+  "other_cds_discontinuity": "distinct suspected / documented sequence corrections and CDS gaps spanning an intron and exonic sequence; matching junctions are reported, not interpreted"
+ },
+ "observation_classes": {
+  "qualifying": "same strand, unique reads >= the threshold",
+  "unique_below_threshold": "same strand, 1 <= unique reads < the threshold",
+  "multimapping_only": "same strand, 0 unique and >= 1 multimapping reads: never counted as unique-read support",
+  "no_reads": "same strand, 0 unique and 0 multimapping reads",
+  "strand_undefined": "coordinate-only evidence (strand '.')",
+  "opposite_strand": "observation on the other strand",
+  "not_observed": "no accepted observation at the coordinates"
+ },
+ "assessability": {
+  "principle": "decided per feature and source from the source's eligibility, established search scope, verified assembly identity and declared detection limits, before and independently of whether an observation exists",
+  "reasons": {
+   "source_not_eligible": "the source is not eligible (registration or reading failed, unusable, incompatible, not determined)",
+   "assembly_identity_not_verified": "assembly compatibility is not fasta_identity_verified or sequence_identity_verified (coordinates or names/lengths only): absence cannot be interpreted",
+   "search_scope_provenance_unverified": "identity is declared but the source carries a scope-blocking limitation (provenance_unverified): its alignment target is not established",
+   "sequence_identity_not_verified": "sequence_identity_verified source, but this sequence's declared digest is missing or does not match",
+   "sequence_not_searched": "detection_limits.sequences_searched is declared and excludes the sequence",
+   "outside_declared_intron_length": "feature length outside the declared min/max intron length",
+   "intron_length_limits_not_declared": "strict_length sensitivity only (or policy undeclared_length_limits not_assessable): min or max intron length not declared",
+   "noncanonical_filtered": "non-canonical feature, source filtered with RemoveNoncanonical",
+   "noncanonical_unannotated_filtered": "non-canonical feature, source filtered with RemoveNoncanonicalUnannotated, and the feature is known not to be in the alignment-time junction database",
+   "noncanonical_detectability_unknown": "non-canonical feature, RemoveNoncanonicalUnannotated, junction-database membership of the feature unknown",
+   "noncanonical_filter_unknown": "non-canonical feature, non-canonical filtering of the run not declared",
+   "annotated_motif_unknown": "the feature's motif is unknown (ambiguous bases) and the run filters (or may filter) non-canonical junctions"
+  },
+  "canonical_motifs": ["GT-AG", "GC-AG", "AT-AC"],
+  "qualifiers": {
+   "length_limits_not_declared": "assessable although min or max intron length is not declared (policy assessable_qualified)",
+   "output_filter_exceeds_threshold": "declared STAR --outSJfilterCountUniqueMin above the threshold for a motif class: junctions outside the alignment-time database with fewer unique reads are not written"
+  }
+ },
+ "strata": {
+  "source": "one row set per STAR source (all sources are reported; ineligible ones with their reason)",
+  "pooled_all": "union of qualifying observations of eligible sources: a feature qualifies if one observation of one source meets the threshold (reads never summed); assessable if at least one eligible source can assess it",
+  "pooled_independent": "as pooled_all, restricted to sources whose generation_independence relative to the assessed annotation is independent; not_available when there is none",
+  "pooled_all_excluding_flagged": "as pooled_all without sources carrying a sensitivity_excluded_limitations code (source-exclusion sensitivity)"
+ },
+ "counting": {
+  "eligible_features": "distinct features of the population in the scope",
+  "assessable": "features assessable in the stratum",
+  "supported_assessable": "assessable features with a qualifying observation (numerator; denominator assessable)",
+  "qualifying_outside_assessable": "features with a qualifying observation that are not assessable in the stratum: reported, never added to the fraction",
+  "supported_by_assessing_source": "pooled strata: supported_assessable features whose qualifying observation comes from a source that can itself assess the feature",
+  "identity": "per pooled feature: distinct content groups (identical files and identical normalised content count once), material groups, library_id and biosample where declared (runs of one biosample are not merged into a library)"
+ },
+ "transcript_classes": {
+  "chains": {
+   "transcript_introns": "all transcripts; features: their annotated introns",
+   "unresolved_cds_gaps": "CDS-only models (annotation_type cds_only); features: their unresolved CDS gaps"
+  },
+  "classes": {
+   "not_applicable": "no feature in the chain (single-exon / single-segment)",
+   "incompletely_assessable": "at least one feature of the chain is not assessable: never fully supported",
+   "fully_supported": "every feature assessable and supported",
+   "partially_supported": "every feature assessable; some, not all, supported",
+   "no_qualifying_support": "every feature assessable; none supported"
+  }
+ },
+ "unannotated_junctions": {
+  "definition": "distinct accepted observations (seqid, start, end, strand) of eligible sources whose coordinates are not an annotated intron or CDS gap on either strand: candidates for investigation, not missing gene-model features",
+  "classes": {
+   "shares_splice_site": "same sequence and strand (or strand '.') as an annotated intron sharing the first or last intron base",
+   "within_annotated_gene": "inside an annotated gene on the same strand, no shared splice site",
+   "within_gene_other_strand": "inside an annotated gene only on the other strand",
+   "outside_annotated_genes": "not inside any annotated gene"
+  }
+ },
+ "interpretation": [
+  "Support is agreement with junction observations; it does not establish that a feature is biologically correct.",
+  "No qualifying support is never evidence that a feature is incorrect: expression, depth, tissue, strain and detection limits all limit observation.",
+  "Results from sources without verified assembly identity are never in the assessable population; their positives are reported as outside it.",
+  "Read counts keep the unit of the source (e.g. mate-level counts when mates were aligned as single-end reads) and are never summed across sources."
+ ]
+}
