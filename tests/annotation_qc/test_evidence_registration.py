@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from ensembl.genes.annotation_qc.assessment import components, contract, runner
-from ensembl.genes.annotation_qc.assessment.evidence import manifest, registration
+from ensembl.genes.annotation_qc.assessment.evidence import manifest, reading, registration
 from ensembl.genes.annotation_qc.assessment.evidence.cli import main as evidence_main
 from ensembl.genes.annotation_qc.cli import main as cli_main
 from ensembl.genes.annotation_qc.report import render
@@ -44,6 +44,10 @@ def _problems(paths) -> list[str]:
     with pytest.raises(manifest.ManifestError) as info:
         manifest.load(paths)
     return info.value.problems
+
+
+def reg_by_id(reg):
+    return {s.id: s for s in reg.sources}
 
 
 def _by_id(reg):
@@ -354,11 +358,15 @@ def test_registration_never_claims_content_or_usability(tmp_path):
         for c in s.checks:
             if c.stage == "content" or c.check in ("sequence_names", "coordinate_bounds"):
                 assert c.result in ("not_performed", "not_applicable"), c
-        assert "format_reader_not_implemented" in s.limitations_derived
+    # M2.1a: star_sj has a reader, but registration alone never runs it (reading.py does)
+    assert "content_not_read" in reg_by_id(reg)["a"].limitations_derived
+    assert "format_reader_not_implemented" in reg_by_id(reg)["u"].limitations_derived
     checks = registration.checks_table(reg)
     assert set(checks.loc[checks["source_id"] == "u", "check"]) >= {"selected_run_present", "content_digest"}
     table = registration.sources_table(reg)
-    assert set(table["usability"]) == {"not_determined"} and set(table["content_reader"]) == {"not_implemented"}
+    assert set(table["usability"]) == {"not_determined"}
+    assert table.set_index("source_id")["content_reader"].to_dict() == {"a": "not_run", "u": "not_implemented"}
+    assert table["records_read"].isna().all() and table["assembly_compatibility"].isna().all()
     assert not table.isin(["usable", "verified", "supported"]).drop(columns=["provenance_status"]).any().any()
     summary = registration.summary(reg)
     assert summary["biological_assessment"] == "not_implemented" and summary["state"] == "registered"
@@ -456,8 +464,12 @@ def test_evidence_leaves_every_m1_output_unchanged(plain, with_evidence):
     assert a["modules"] == b["modules"]  # identities and summaries of the six M1 modules
     assert set(b["outputs"]) - set(a["outputs"]) == {
         "evidence/sources.tsv", "evidence/checks.tsv", "evidence/relations.tsv",
-        "evidence/evidence_set.json", "evidence/evidence_definitions.json"}
-    assert {k: v for k, v in b["file_schemas"].items() if k.startswith("evidence/")} == registration.FILE_SCHEMAS
+        "evidence/evidence_set.json", "evidence/evidence_definitions.json",
+        # M2.1a: the STAR sources are read
+        "evidence/source_profiles.tsv", "evidence/sequence_compatibility.tsv.gz",
+        "evidence/observations/star_sj.tsv.gz", "evidence/observations/star_sj.invalid.tsv"}
+    assert {k: v for k, v in b["file_schemas"].items() if k.startswith("evidence/")} == {
+        **registration.FILE_SCHEMAS, **reading.FILE_SCHEMAS}
 
 
 def test_evidence_section_of_the_bundle(d0, with_evidence):
@@ -552,7 +564,8 @@ def test_evidence_check_command(d0, evidence_manifest, tmp_path, capsys):
     record = json.loads((out / "evidence_check.json").read_text())
     assert record["summary"]["counts"]["registration_failed"] == 1
     assert sorted(p.name for p in (out / "evidence").iterdir()) == [
-        "checks.tsv", "evidence_definitions.json", "evidence_set.json", "relations.tsv", "sources.tsv"]
+        "checks.tsv", "evidence_definitions.json", "evidence_set.json", "observations", "relations.tsv",
+        "sequence_compatibility.tsv.gz", "source_profiles.tsv", "sources.tsv"]  # M2.1a: STAR sources read
     ev = tmp_path / "ok"
     _sj(ev, "a.sj.tab")
     good = _manifest(ev, [{"id": "a", "type": "splice_junctions", "format": "star_sj", "path": "a.sj.tab"}])
