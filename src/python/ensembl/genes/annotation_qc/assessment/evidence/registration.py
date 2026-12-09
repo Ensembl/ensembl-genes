@@ -10,17 +10,17 @@ limitation codes, material groups (shared reads or libraries), lineage
 (derived_from), and, per assessed annotation, the declared relation to its
 generation (relations).
 
-It does NOT read, parse or validate evidence contents, and it establishes no
-compatibility with the assembly or the annotation from content. Every such
-check is written with result not_performed, and a registered source has
-processing_state 'registered' and usability 'not_determined': it is never
+Registration itself does NOT read, parse or validate evidence contents, and
+establishes no compatibility with the assembly or the annotation from content.
+Every such check is written with result not_performed, and a registered source
+has processing_state 'registered' and usability 'not_determined': it is never
 described as verified or usable.
 
-Future format readers plug in through READERS (format -> reader). A reader is
-called with the registered Source and a context dict (genome stats, annotation
-model, ...); it reads the content, appends its own content/assembly checks
-with Source.add_check, sets processing_state, usability and content_sha256,
-and returns its normalised observations. No reader exists yet.
+Formats with a reader (evidence/readers, evidence_spec.json formats.<f>.reader)
+are then read by reading.py, which replaces the not_performed rows it covers
+(Source.set_check), sets processing_state, usability, content_sha256, record
+counts and assembly compatibility, and adds content limitations
+(Source.content_limitations; Source.refresh_limitations merges them).
 
 Identities kept apart:
   assembly identity          the assessed FASTA (file SHA-256; names+lengths
@@ -40,7 +40,6 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 import pandas as pd
 
@@ -50,6 +49,8 @@ from ensembl.genes.annotation_qc.assessment.evidence.manifest import DeclaredSou
 READ_BASED = ("splice_junctions", "rnaseq_coverage", "transcript_models")
 PROTEIN_DB = ("protein_alignment", "protein_hits")
 
+READ_COLUMNS = ["records_read", "records_valid", "records_invalid", "records_accepted", "records_rejected",
+                "records_unresolved", "assembly_compatibility", "assembly_identity_basis"]
 SOURCE_COLUMNS = [
     "source_id", "type", "format", "level", "label", "manifest",
     "file_name", "path_kind", "bytes", "sha256", "checksum_kind", "sha256_declared", "declared_checksum",
@@ -63,6 +64,7 @@ SOURCE_COLUMNS = [
     "protein_database", "protein_database_release", "target_species_excluded",
     "material_group", "material_group_basis", "derived_from",
     "provenance_status", "missing_critical", "limitations_declared", "limitations_derived",
+    *READ_COLUMNS,
 ]
 CHECK_COLUMNS = ["source_id", "stage", "check", "result", "observed", "expected", "detail"]
 RELATION_COLUMNS = [
@@ -70,15 +72,13 @@ RELATION_COLUMNS = [
     "relation_basis", "generation_independence", "annotation_identity_declared", "attachment", "attachment_reason",
 ]
 FILE_SCHEMAS = {
-    "evidence/sources.tsv": "evidence_sources/1.0",
+    "evidence/sources.tsv": "evidence_sources/1.1",
     "evidence/checks.tsv": "evidence_checks/1.0",
     "evidence/relations.tsv": "evidence_relations/1.0",
     "evidence/evidence_set.json": "evidence_set/1.0",
     "evidence/evidence_definitions.json": "evidence_definitions/1.0",
 }
 
-# format -> reader(source, context) -> observations; filled by later milestones
-READERS: dict[str, Callable] = {}
 
 
 @dataclass
@@ -112,6 +112,17 @@ class Source:
     missing_critical: list[str] = field(default_factory=list)
     limitations_derived: list[str] = field(default_factory=list)
     checks: list[Check] = field(default_factory=list)
+    # set by a content reader (reading.py); empty / None when not read
+    content_reader: str = ""
+    records_read: int | None = None
+    records_valid: int | None = None
+    records_invalid: int | None = None
+    records_accepted: int | None = None
+    records_rejected: int | None = None
+    records_unresolved: int | None = None
+    assembly_compatibility: str = ""
+    assembly_identity_basis: str = ""
+    content_limitations: list[str] = field(default_factory=list)
 
     @property
     def id(self) -> str:
@@ -123,6 +134,24 @@ class Source:
 
     def add_check(self, stage, check, result, observed="", expected="", detail="") -> None:
         self.checks.append(Check(self.id, stage, check, result, str(observed), str(expected), detail))
+
+    def set_check(self, stage, check, result, observed="", expected="", detail="") -> None:
+        """Replace the row (stage, check) in place (e.g. a not_performed row), or append it."""
+        new = Check(self.id, stage, check, result, str(observed), str(expected), detail)
+        for i, existing in enumerate(self.checks):
+            if (existing.stage, existing.check) == (stage, check):
+                self.checks[i] = new
+                return
+        self.checks.append(new)
+
+    def sort_checks(self) -> None:
+        order = {stage: i for i, stage in enumerate(spec()["vocabularies"]["check_stage"])}
+        self.checks.sort(key=lambda c: order[c.stage])  # stable
+
+    def refresh_limitations(self) -> None:
+        """Registration-derived limitations plus the reader's content limitations."""
+        base = [c for c in _derived_limitations(self) if not (self.content_reader and c == "content_not_read")]
+        self.limitations_derived = list(dict.fromkeys(base + self.content_limitations))
 
 
 @dataclass
@@ -224,10 +253,15 @@ def _observe(src: Source, fspec: dict) -> None:
         src.add_check("registration", "non_empty", "pass", src.bytes)
 
 
+def reader_available(fspec: dict) -> bool:
+    return not (fspec["reader"] == "not_implemented" or fspec["reader"].startswith("deferred"))
+
+
 def _content_checks(src: Source, fspec: dict) -> None:
     """Content and assembly checks that need a reader: listed explicitly as not performed."""
     reader = fspec["reader"]
     why = "registration failed" if src.registration_status != "registered" else (
+        f"content not read (reader {reader} not run)" if reader_available(fspec) else
         "empty file" if src.usability_reason == "empty_file" else f"no content reader for {src.declared.format} ({reader})")
     src.add_check("content", "parse", "not_performed", detail=why)
     src.add_check("content", "record_count", "not_performed", detail=why)
@@ -260,6 +294,7 @@ def _assembly_checks(src: Source, fspec: dict, genome: dict | None) -> None:
                   expected=accession or "", detail="" if accession is None else "the assessed FASTA carries no accession: recorded only")
     coordinates = fspec["coordinate_convention"] != "not_applicable"
     why = ("registration failed" if src.registration_status != "registered"
+           else "content not read: evidence sequence names and coordinates not compared" if reader_available(fspec)
            else "no content reader: evidence sequence names and coordinates not read")
     for check in ("sequence_names", "coordinate_bounds"):
         src.add_check("assembly", check, "not_performed" if coordinates else "not_applicable",
@@ -297,9 +332,10 @@ def _derived_limitations(src: Source) -> list[str]:
         out.append("derived_from_other_source")
     if src.duplicate_of:
         out.append("duplicate_content")
-    if src.usability_reason == "empty_file":
+    if src.bytes == 0 and src.registration_status == "registered":
         out.append("empty_file")
-    out.append("format_reader_not_implemented")
+    out.append("content_not_read" if reader_available(spec()["formats"][src.declared.format])
+               else "format_reader_not_implemented")
     return out
 
 
@@ -445,7 +481,7 @@ def sources_table(reg: Registration) -> pd.DataFrame:
             "content_sha256": s.content_sha256,
             "registration_status": s.registration_status, "registration_reason": s.registration_reason or None,
             "processing_state": s.processing_state, "usability": s.usability, "usability_reason": s.usability_reason or None,
-            "content_reader": "not_implemented" if s.declared.format not in READERS else s.declared.format,
+            "content_reader": s.content_reader or ("not_run" if reader_available(fspec) else "not_implemented"),
             "coordinate_convention_declared": fspec["coordinate_convention"] if convention == "format_default" else convention,
             "assembly_accession_declared": _get(r, "assembly.accession"),
             "assembly_fasta_sha256_declared": _get(r, "assembly.fasta.sha256"),
@@ -465,6 +501,7 @@ def sources_table(reg: Registration) -> pd.DataFrame:
             "missing_critical": _join(s.missing_critical) or None,
             "limitations_declared": _join(r.get("limitations", [])) or None,
             "limitations_derived": _join(s.limitations_derived) or None,
+            **{k: getattr(s, k) if k.startswith("records_") else (getattr(s, k) or None) for k in READ_COLUMNS},
         })
     return pd.DataFrame(rows, columns=SOURCE_COLUMNS)
 
@@ -517,8 +554,9 @@ def relations_table(reg: Registration, annotation: dict) -> pd.DataFrame:
 # -- summary and files -------------------------------------------------------------------
 
 
-def summary(reg: Registration, relations: pd.DataFrame | None = None) -> dict:
-    """Run-level record for manifest.json (counts only; no support value)."""
+def summary(reg: Registration, relations: pd.DataFrame | None = None, reading: dict | None = None) -> dict:
+    """Run-level record for manifest.json (counts only; no support value). ``reading``: reading.summary()."""
+    read = bool(reading and reading.get("performed"))
     status = [s.registration_status for s in reg.sources]
     n_failed = status.count("failed")
     state = ("registration_failed" if n_failed == len(status) else
@@ -528,8 +566,11 @@ def summary(reg: Registration, relations: pd.DataFrame | None = None) -> dict:
         "state": state,
         "processing_state": "registered" if n_failed < len(status) else "registration_failed",
         "biological_assessment": "not_implemented",
-        "note": "Sources were registered (file identity only). Their contents were not read, so no source is "
-                "described as verified or usable, and no support is reported.",
+        "note": ("Sources were registered (file identity), and sources with a content reader were read and "
+                 "checked against the assembly. No support for the annotation is assessed or reported; "
+                 "usability describes content and assembly compatibility only." if read else
+                 "Sources were registered (file identity only). Their contents were not read, so no source is "
+                 "described as verified or usable, and no support is reported."),
         "manifests": reg.manifests,
         "evidence_set_id": evidence_set_id(reg),
         "policy": policy_identity(),
@@ -549,6 +590,7 @@ def summary(reg: Registration, relations: pd.DataFrame | None = None) -> dict:
     }
     if relations is not None:
         out["generation_independence"] = dict(sorted(relations["generation_independence"].value_counts().items()))
+    out["reading"] = reading or {"performed": False}
     return json.loads(json.dumps(out, default=int))
 
 

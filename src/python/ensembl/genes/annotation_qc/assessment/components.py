@@ -32,7 +32,11 @@ COMPONENTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "bundle": (("assessment/runner.py",), (SPEC_FILE, CLASSES_FILE) + EVIDENCE_DATA),
     # common evidence layer (manifests + source registration); not a metric module: never in MODULES
     "evidence_registration": (("assessment/evidence/registration.py",), EVIDENCE_DATA),
+    # content readers: the reader, assembly placement and the reading stage (never in MODULES)
+    "ev_star_sj": (("assessment/evidence/readers/star_sj.py", "assessment/evidence/compatibility.py",
+                    "assessment/evidence/reading.py"), EVIDENCE_DATA),
 }
+READER_COMPONENTS = {"star_sj": "ev_star_sj"}  # format -> component
 MODULES = ("assembly", "composition", "validity", "cds_integrity", "gaps", "reference")
 REPORT = (("report/render.py",), ("report/templates/report.html", "report/templates/report.css",
                                     "report/templates/report.js"))
