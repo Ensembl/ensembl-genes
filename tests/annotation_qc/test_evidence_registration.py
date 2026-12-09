@@ -10,6 +10,7 @@ import pytest
 
 from ensembl.genes.annotation_qc.assessment import components, contract, runner
 from ensembl.genes.annotation_qc.assessment.evidence import manifest, reading, registration
+from ensembl.genes.annotation_qc.assessment.evidence.support import junctions
 from ensembl.genes.annotation_qc.assessment.evidence.cli import main as evidence_main
 from ensembl.genes.annotation_qc.cli import main as cli_main
 from ensembl.genes.annotation_qc.report import render
@@ -467,15 +468,18 @@ def test_evidence_leaves_every_m1_output_unchanged(plain, with_evidence):
         "evidence/evidence_set.json", "evidence/evidence_definitions.json",
         # M2.1a: the STAR sources are read
         "evidence/source_profiles.tsv", "evidence/sequence_compatibility.tsv.gz",
-        "evidence/observations/star_sj.tsv.gz", "evidence/observations/star_sj.invalid.tsv"}
+        "evidence/observations/star_sj.tsv.gz", "evidence/observations/star_sj.invalid.tsv",
+        # M2.1b: STAR junction support
+        *junctions.FILE_SCHEMAS}
     assert {k: v for k, v in b["file_schemas"].items() if k.startswith("evidence/")} == {
-        **registration.FILE_SCHEMAS, **reading.FILE_SCHEMAS}
+        **registration.FILE_SCHEMAS, **reading.FILE_SCHEMAS, **junctions.FILE_SCHEMAS}
 
 
 def test_evidence_section_of_the_bundle(d0, with_evidence):
     m = _manifest_json(with_evidence)
     ev = m["evidence"]
-    assert ev["supplied"] and ev["state"] == "registered_with_failures" and ev["biological_assessment"] == "not_implemented"
+    assert ev["supplied"] and ev["state"] == "registered_with_failures"
+    assert ev["biological_assessment"] == "star_junction_support"  # M2.1b; nothing else is assessed
     assert ev["failed_sources"] == {"sj_missing": "file_not_found"}
     assert ev["counts"]["sources"] == 4 and ev["counts"]["duplicate_content"] == 1
     assert ev["assembly_identity"]["fasta_sha256"] == m["inputs"]["genome"]["sha256"]

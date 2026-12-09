@@ -18,6 +18,7 @@ from ensembl.genes.annotation_qc.assessment.definitions import CLASSES_FILE, SPE
 EVIDENCE_SPEC_FILE = "assessment/data/evidence_spec.json"
 EVIDENCE_SCHEMA_FILE = "assessment/data/evidence_manifest.schema.json"
 EVIDENCE_DATA = (EVIDENCE_SPEC_FILE, EVIDENCE_SCHEMA_FILE)
+JUNCTION_SUPPORT_FILE = "assessment/data/junction_support.json"
 
 MODEL = ("assessment/model.py",)
 SEQUENCE = ("assessment/genome.py",)
@@ -29,14 +30,17 @@ COMPONENTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "cds_integrity": (("assessment/cds_integrity.py",) + MODEL + SEQUENCE, (SPEC_FILE, CLASSES_FILE)),
     "gaps": (("assessment/gaps.py",) + MODEL + SEQUENCE, (SPEC_FILE, CLASSES_FILE)),
     "reference": (("assessment/reference.py", "runners/pairwise_compare.py"), (SPEC_FILE,)),
-    "bundle": (("assessment/runner.py",), (SPEC_FILE, CLASSES_FILE) + EVIDENCE_DATA),
+    "bundle": (("assessment/runner.py",), (SPEC_FILE, CLASSES_FILE) + EVIDENCE_DATA + (JUNCTION_SUPPORT_FILE,)),
     # common evidence layer (manifests + source registration); not a metric module: never in MODULES
     "evidence_registration": (("assessment/evidence/registration.py",), EVIDENCE_DATA),
     # content readers: the reader, assembly placement and the reading stage (never in MODULES)
     "ev_star_sj": (("assessment/evidence/readers/star_sj.py", "assessment/evidence/compatibility.py",
                     "assessment/evidence/reading.py"), EVIDENCE_DATA),
+    # support assessments on read evidence (never in MODULES; distinct from the readers)
+    "ev_junction_support": (("assessment/evidence/support/junctions.py",), (JUNCTION_SUPPORT_FILE,)),
 }
 READER_COMPONENTS = {"star_sj": "ev_star_sj"}  # format -> component
+SUPPORT_COMPONENTS = {"junction_support": "ev_junction_support"}
 MODULES = ("assembly", "composition", "validity", "cds_integrity", "gaps", "reference")
 REPORT = (("report/render.py",), ("report/templates/report.html", "report/templates/report.css",
                                     "report/templates/report.js"))

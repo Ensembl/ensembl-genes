@@ -27,7 +27,9 @@ Bundle layout (schema in docs/annotation_qc/assessment_bundle.md):
                              (sources, checks, relations, evidence set, definitions)
                              and, for formats with a reader, the normalised
                              observations, invalid records, per-sequence
-                             compatibility and source profiles
+                             compatibility and source profiles; with STAR sources,
+                             junction_support/ (support of annotated introns and CDS
+                             gaps: per source, pooled, transcript chains, sensitivity)
     report.html              optional, written by the report command
 
 Bundle schema 1.1 (BUNDLE_SCHEMA_VERSION below) adds evidence/ and
@@ -37,7 +39,10 @@ contract.py belongs to every analytical closure and is deliberately untouched.
 Without --evidence no evidence file is written and no evidence row is added.
 Evidence never adds a metric row and never changes an M1 value: sources are
 registered before the FASTA pass and read after the metrics, each in isolation
-(a failing reader marks its source read_failed; the assessment continues).
+(a failing reader marks its source read_failed; the assessment continues). The
+junction support assessment (evidence/support/junctions.py) runs after reading
+on the M1 gaps and composition tables; its results stay in evidence/ and a
+failure is recorded without affecting anything else.
 """
 
 from __future__ import annotations
@@ -71,6 +76,7 @@ from ensembl.genes.annotation_qc.assessment.evidence import compatibility as evi
 from ensembl.genes.annotation_qc.assessment.evidence import manifest as evidence_manifest
 from ensembl.genes.annotation_qc.assessment.evidence import reading as evidence_reading
 from ensembl.genes.annotation_qc.assessment.evidence import registration as evidence_registration
+from ensembl.genes.annotation_qc.assessment.evidence.support import junctions as evidence_junctions
 from ensembl.genes.annotation_qc.assessment.cds_integrity import DEFAULT_STOP_THRESHOLD, CdsIntegrity
 from ensembl.genes.annotation_qc.assessment.gaps import DEFAULT_SHORT_GAP_THRESHOLDS, EXCISED_MAX, Gaps
 from ensembl.genes.annotation_qc.assessment.model import load_annotation
@@ -113,6 +119,7 @@ class Options:
     analysis_scopes: dict[str, list[str]] = field(default_factory=dict)
     comparator_args: list[str] = field(default_factory=list)
     evidence_manifests: list[str] = field(default_factory=list)
+    junction_policy: dict = field(default_factory=dict)  # overrides of the junction support policy (None = default)
 
 
 def _sha256(path: str) -> str:
@@ -268,6 +275,7 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
         raise FileExistsError(f"{outdir} exists and is not empty; results are never overwritten")
     # an invalid evidence manifest stops the run before anything is written or computed
     evidence_set = evidence_manifest.load(options.evidence_manifests) if options.evidence_manifests else None
+    junction_policy = evidence_junctions.resolve_policy(options.junction_policy) if evidence_set is not None else None
     outdir.mkdir(parents=True, exist_ok=True)
 
     timings: dict[str, float] = {}
@@ -336,6 +344,32 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
             errors["evidence_reading"] = traceback.format_exc()
             reading = None
         timings["evidence_reading"] = time.monotonic() - t
+
+    junction = None
+    junction_record = None
+    if registration is not None:
+        t = time.monotonic()
+        annotation_ident = {"name": annotation_input["name"], "sha256": annotation_input["sha256"]}
+        gaps_result, comp_result = results["all"]["gaps"], results["all"]["composition"]
+        if not any(s.declared.format == "star_sj" for s in registration.sources):
+            junction_record = evidence_junctions.not_performed("no star_sj source")
+        elif reading is None:
+            junction_record = evidence_junctions.not_performed("evidence reading failed")
+        elif "gaps" in errors or "gaps" not in gaps_result.tables or "composition" in errors:
+            junction_record = evidence_junctions.not_performed("gaps or composition module failed: no annotated features")
+        else:
+            try:
+                scopes = {"all": None, **{k: set(v) for k, v in options.analysis_scopes.items()}}
+                junction = evidence_junctions.assess(
+                    registration, reading, evidence_registration.relations_table(registration, annotation_ident),
+                    gaps_result.tables["gaps"], comp_result.tables["transcripts"], comp_result.tables["genes"],
+                    annotation_ident["sha256"], scopes, junction_policy,
+                )
+                junction_record = junction.record
+            except Exception as error:  # noqa: BLE001 - evidence never stops the assessment
+                errors["evidence_junction_support"] = traceback.format_exc()
+                junction_record = evidence_junctions.not_performed(f"failed: {type(error).__name__}: {error}"[:300])
+        timings["evidence_junction_support"] = time.monotonic() - t
 
     # -- write ---------------------------------------------------------------
     t = time.monotonic()
@@ -412,6 +446,8 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
         evidence_files = evidence_registration.write(registration, outdir / "evidence", annotation_ident)
         if reading is not None:
             evidence_files.update(evidence_reading.write(reading, outdir / "evidence"))
+        if junction is not None:
+            evidence_files.update(evidence_junctions.write(junction, outdir / "evidence"))
         relations = evidence_registration.relations_table(registration, annotation_ident)
         evidence_record = evidence_registration.summary(registration, relations, evidence_reading.summary(registration, reading))
         evidence_record["assembly_identity"] = evidence_registration.assembly_identity(genome_input, lengths)
@@ -434,6 +470,23 @@ def run(options: Options, argv: list[str] | None = None) -> Path:
                              if k in ("status", "build_id", "commit", "reason")},
             }
         evidence_record["reader_implementations"] = readers
+        if junction_record is not None:
+            if junction_record.get("performed"):
+                jident = components.component(components.SUPPORT_COMPONENTS["junction_support"])
+                junction_record["implementation"] = {
+                    **{k: jident[k] for k in ("scheme", "component", "fingerprint")},
+                    "registry": {k: v for k, v in registry.identify({"implementation": jident}, reg).items()
+                                 if k in ("status", "build_id", "commit", "reason")},
+                }
+            evidence_record["junction_support"] = junction_record
+            if junction_record.get("performed"):
+                evidence_record["biological_assessment"] = "star_junction_support"
+                evidence_record["note"] = (
+                    "Sources were registered (file identity), and sources with a content reader were read and checked "
+                    "against the assembly. STAR junction observations were compared with the annotated introns and "
+                    "CDS gaps (evidence/junction_support/, manifest.evidence.junction_support): agreement with "
+                    "observations, not proof of correctness; no qualifying support is never evidence that a feature "
+                    "is wrong. No other evidence type is assessed.")
     modules = {}
     for module in components.MODULES:
         result = everything[module]

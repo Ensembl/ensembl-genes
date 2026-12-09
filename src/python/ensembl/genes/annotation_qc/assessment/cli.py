@@ -30,8 +30,9 @@ def _add_args(parser) -> None:
     inputs.add_argument(
         "--evidence", action="append", default=[], metavar="MANIFEST",
         help="Optional evidence manifest (JSON, evidence_manifest/1.0). Repeatable. Sources are registered "
-        "(existence, size, SHA-256, declared metadata) and written to evidence/; their contents are not read "
-        "and no support metric is computed yet. Without it the assessment needs no evidence.",
+        "(existence, size, SHA-256, declared metadata) and written to evidence/; sources with a reader (STAR "
+        "SJ.out.tab) are read and checked against the genome, and STAR junctions are compared with the "
+        "annotated introns and CDS gaps (evidence/junction_support/). Without it the assessment needs no evidence.",
     )
     inputs.add_argument(
         "--annotation-format", choices=("auto", "gff3", "gtf", "tiberius"), default="auto",
@@ -68,6 +69,21 @@ def _add_args(parser) -> None:
         help="Minimum run of N that separates contigs for asm.contig_* (default 10).",
     )
 
+    junction = parser.add_argument_group(
+        "junction support policy (with --evidence; defaults in assessment/data/junction_support.json, recorded in "
+        "manifest.json)")
+    junction.add_argument("--junction-min-unique-reads", type=int, default=None,
+                          help="Headline: unique reads one observation of one source must reach (default 2).")
+    junction.add_argument("--junction-unique-read-levels", default=None, metavar="N,N,...",
+                          help="Unique-read threshold sensitivity levels (default 1,2,5).")
+    junction.add_argument("--junction-overhang-sensitivity", type=int, default=None,
+                          help="Overhang sensitivity: max_overhang of the qualifying observation (default 12).")
+    junction.add_argument("--junction-sensitivity-exclude", action="append", default=None, metavar="LIMITATION",
+                          help="Limitation code whose sources are left out of pooled_all_excluding_flagged "
+                          "(repeatable; default low_content and provenance_unverified).")
+    junction.add_argument("--junction-undeclared-length-limits", choices=["assessable_qualified", "not_assessable"],
+                          default=None, help="Features of sources without declared intron length limits "
+                          "(default assessable_qualified; strict sensitivity always reported).")
     scope = parser.add_argument_group("scope and comparator")
     scope.add_argument(
         "--analysis-scope", action="append", default=[], metavar="ID=SEQ[,SEQ...]",
@@ -113,6 +129,14 @@ def _run(args) -> None:
             analysis_scopes=runner.parse_scopes(args.analysis_scope),
             comparator_args=list(args.comparator_arg),
             evidence_manifests=list(args.evidence),
+            junction_policy={
+                "headline_min_unique_reads": args.junction_min_unique_reads,
+                "unique_read_levels": [int(v) for v in args.junction_unique_read_levels.split(",")]
+                if args.junction_unique_read_levels else None,
+                "overhang_sensitivity_min_bp": args.junction_overhang_sensitivity,
+                "sensitivity_excluded_limitations": args.junction_sensitivity_exclude,
+                "undeclared_length_limits": args.junction_undeclared_length_limits,
+            },
         )
         outdir = runner.run(options, argv=sys.argv)
     except (FileExistsError, FileNotFoundError, ValueError) as error:

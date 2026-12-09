@@ -426,7 +426,7 @@ def test_bundle_with_star_evidence(d0, plain, gff3_star):
     assert {k: v for k, v in b["outputs"].items() if not k.startswith("evidence/")} == a["outputs"]
     assert a["modules"] == b["modules"]
     ev = b["evidence"]
-    assert ev["biological_assessment"] == "not_implemented"
+    assert ev["biological_assessment"] == "star_junction_support"  # M2.1b
     assert ev["reading"]["records"] == {"read": 4, "valid": 3, "invalid": 1, "accepted": 2, "rejected": 1, "unresolved": 1}
     assert ev["reading"]["usability"] == {"unusable": 1, "usable_with_limitations": 1}
     assert ev["reader_implementations"]["star_sj"]["fingerprint"] == components.component("ev_star_sj")["fingerprint"]
