@@ -162,7 +162,22 @@ def load(bundle: Path) -> dict:
             for source_id, group in profiles.groupby("source_id", sort=True):
                 values = {(r.section, r.key): r.value for r in group.itertuples()}
                 profile_rows.append({"source_id": source_id, **{name: values.get(key) for key, name in EVIDENCE_PROFILE_FIELDS.items()}})
+        junction = None
+        js_dir = bundle / "evidence" / "junction_support"
+        js_summary = _read(js_dir / "summary.tsv")
+        if js_summary is not None:  # M2.1b: STAR junction support
+            js_dist = _read(js_dir / "distributions.tsv")
+            keep = js_dist["variable"].isin(["assessability", "observation_class", "class"]) if js_dist is not None else None
+            js_tx = _read(js_dir / "transcript_summary.tsv")
+            js_src = _read(js_dir / "sources.tsv")
+            junction = {
+                "summary": _records(js_summary),
+                "distributions": _records(js_dist[keep & (js_dist["scope"] == "all")]) if js_dist is not None else [],
+                "transcripts": _records(js_tx[js_tx["scope"] == "all"]) if js_tx is not None else [],
+                "sources": _records(js_src) if js_src is not None else [],
+            }
         evidence = {
+            "junction": junction,
             "profiles": profile_rows,
             "sources": _records(sources[[c for c in EVIDENCE_SOURCE_COLUMNS if c in sources.columns]]),
             "relations": _records(relations) if relations is not None else None,

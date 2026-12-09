@@ -550,7 +550,7 @@
     s.appendChild(el("p", { class: "muted", text: "Full comparator bundle: " + ((m.summary || {}).bundle || "comparisons/pairwise") }));
   });
 
-  section("evidence", "10. Biological evidence", "Optional evidence supplied with the assessment (never needed by the basic assessment). Sources are registered, and sources with a content reader are read and checked against the assembly. No support value is reported.", (s) => {
+  section("evidence", "10. Biological evidence", "Optional evidence supplied with the assessment (never needed by the basic assessment). Sources are registered, sources with a content reader are read and checked against the assembly, and STAR junctions are compared with the annotated introns and CDS gaps.", (s) => {
     const ev = DATA.manifest.evidence;
     if (!ev || !ev.supplied) {
       s.appendChild(el("div", { class: "banner", text: "No biological evidence supplied." + (ev ? ""
@@ -559,8 +559,15 @@
     }
     const c = ev.counts || {};
     const rd = ev.reading || {};
-    if (rd.performed) {
-      s.appendChild(el("div", { class: "banner", text: "Evidence registered and read; biological assessment not yet implemented. "
+    const js = ev.junction_support || {};
+    if (js.performed) {
+      s.appendChild(el("div", { class: "banner", text: "Evidence registered and read; STAR junction support assessed (no other evidence type). "
+        + "Support is agreement of annotated junctions with junction observations, counted only among features the evidence could assess; "
+        + "it is not proof of correctness, and no qualifying support is never evidence that a feature is wrong. "
+        + "Usability describes content and assembly compatibility only; missing or unusable evidence is never zero support." }));
+    } else if (rd.performed) {
+      s.appendChild(el("div", { class: "banner", text: "Evidence registered and read; biological assessment not performed"
+        + (js.reason ? " (" + js.reason + ")" : "") + ". "
         + "Readers parse and validate each source and place every record on the assessed assembly. Usability describes the content and its "
         + "assembly compatibility only: it is not support for the annotation, and missing or unusable evidence is never zero support." }));
     } else {
@@ -582,7 +589,9 @@
     ];
     if (rd.performed) {
       tiles.push(
-        textTile("Read", fmtInt(rd.sources_read || 0), Object.entries(rd.readers || {}).map(([k, v]) => k + ": " + v).join(", ")),
+        textTile("Reading attempted", fmtInt(rd.sources_read || 0), Object.entries(rd.readers || {}).map(([k, v]) => k + ": " + v).join(", ")),
+        textTile("Read successfully", fmtInt((rd.sources_read || 0) - (rd.read_failed || []).length),
+          (rd.read_failed || []).length ? fmtInt(rd.read_failed.length) + " failed (named above)" : "no reading failure"),
         textTile("Records read", fmtInt(rec.read || 0), fmtInt(rec.accepted || 0) + " accepted, " + fmtInt(rec.rejected || 0)
           + " rejected, " + fmtInt(rec.unresolved || 0) + " unresolved (none dropped)"),
         textTile("Usability of read sources", Object.entries(u).map(([k, v]) => k + " " + v).join(", ") || "–",
@@ -613,6 +622,7 @@
         "overhang_max", "intron_min", "intron_max"];
       s.appendChild(table(pcols, E.profiles, { mono: ["source_id"], numeric: pcols.slice(1) }));
     }
+    if (E.junction) junctionSupport(s, E.junction, js);
     if (E.relations) {
       s.appendChild(el("h3", { text: "Relation to this annotation" }));
       s.appendChild(el("p", { class: "muted", text: "Declared use of each source to build this annotation. Unknown is never shown as independent." }));
@@ -630,6 +640,69 @@
       + "; registration implementation " + (impl.fingerprint || "").slice(0, 16) + " (" + ((impl.registry || {}).status || "?") + ")"
       + (readers ? "; readers " + readers : "") + "." }));
   });
+
+  function junctionSupport(s, J, js) {
+    const frac = (r) => r.status !== "ok" ? (r.status + (r.status_reason ? ": " + r.status_reason : ""))
+      : (r.assessable === "0" || r.assessable === null) ? "0 assessable"
+      : fmtInt(+r.supported_assessable) + " / " + fmtInt(+r.assessable) + " (" + (100 * (+r.supported_assessable_fraction)).toFixed(1) + "%)";
+    const pol = js.policy || {};
+    s.appendChild(el("h3", { text: "STAR junction support" }));
+    s.appendChild(el("p", { class: "muted", text: "Exact coordinates and strand; headline: at least " + pol.headline_min_unique_reads
+      + " unique reads in one observation of one source (reads never summed; multimapping-only and undefined-strand observations are not support). "
+      + "Fractions are supported / assessable: a feature is assessable only where the source's search scope, verified assembly identity and declared "
+      + "detection limits allow its absence to be interpreted, decided before looking at observations. Positives outside that population are counted separately. "
+      + "Definition " + (js.definition_version || "?") + ", policy " + (js.policy_id || "?") + " (evidence/junction_support/policy.json)." }));
+    const head = J.summary.filter((r) => r.scope === "all" && r.headline === "true");
+    s.appendChild(table(["stratum", "population", "eligible_features", "supported / assessable", "qualifying_outside_assessable",
+      "supported_by_assessing_source", "identity_basis", "qualifiers"],
+      head.map((r) => Object.assign({}, r, { "supported / assessable": frac(r) })),
+      { mono: ["stratum"], numeric: ["eligible_features", "qualifying_outside_assessable", "supported_by_assessing_source"] }));
+    const pools = ["pooled_all", "pooled_all_excluding_flagged", "pooled_independent"];
+    const sens = J.summary.filter((r) => r.scope === "all" && pools.includes(r.stratum)
+      && (r.population === "transcript_intron" || r.population === "cds_splice_junction"));
+    const variants = [...new Set(sens.map((r) => r.variant))];
+    const sensRows = [];
+    for (const st of pools) for (const pop of ["transcript_intron", "cds_splice_junction"]) {
+      const row = { stratum: st, population: pop };
+      for (const v of variants) { const r = sens.find((x) => x.stratum === st && x.population === pop && x.variant === v); row[v] = r ? frac(r) : "–"; }
+      sensRows.push(row);
+    }
+    s.appendChild(el("h4", { text: "Sensitivity: thresholds, overhang, strict length limits, source exclusion" }));
+    s.appendChild(table(["stratum", "population", ...variants], sensRows, { mono: ["stratum"] }));
+    const tx = J.transcripts.filter((r) => pools.includes(r.stratum));
+    if (tx.length) {
+      s.appendChild(el("h4", { text: "Transcripts (junction chains, headline threshold)" }));
+      s.appendChild(el("p", { class: "muted", text: "A model with any unassessable junction is incompletely assessable, never fully supported. "
+        + "Single-exon models are not applicable; unresolved CDS gaps are a separate chain for CDS-only models." }));
+      const trows = [];
+      for (const st of pools) for (const chain of [...new Set(tx.map((r) => r.chain))]) {
+        const rows = tx.filter((r) => r.stratum === st && r.chain === chain);
+        if (!rows.length) continue;
+        const row = { stratum: st, chain: chain };
+        if (rows[0].status !== "ok") { row.fully_supported = rows[0].status + ": " + (rows[0].status_reason || ""); trows.push(row); continue; }
+        for (const r of rows) row[r.class] = fmtInt(+r.transcripts) + (r.class === "not_applicable" ? "" : " / " + fmtInt(+r.denominator));
+        trows.push(row);
+      }
+      s.appendChild(table(["stratum", "chain", "fully_supported", "partially_supported", "no_qualifying_support", "incompletely_assessable",
+        "not_applicable"], trows, { mono: ["stratum"] }));
+    }
+    const reasons = J.distributions.filter((r) => r.stratum === "pooled_all" && r.variable === "assessability" && r.value !== "assessable"
+      && (r.population === "transcript_intron" || r.population === "unresolved_cds_gap"));
+    if (reasons.length) {
+      s.appendChild(el("h4", { text: "Not assessable in pooled_all: reasons" }));
+      s.appendChild(table(["population", "value", "count", "denominator"], reasons, { mono: ["value"], numeric: ["count", "denominator"] }));
+    }
+    const un = J.distributions.filter((r) => r.population === "unannotated_junction");
+    if (un.length) {
+      s.appendChild(el("h4", { text: "Observed junctions absent from this annotation (candidates for investigation)" }));
+      s.appendChild(table(["variable", "value", "count", "denominator"], un, { mono: ["value"], numeric: ["count", "denominator"] }));
+    }
+    const ineligible = J.sources.filter((r) => r.eligible !== "true");
+    if (ineligible.length) s.appendChild(el("p", { class: "muted", text: "Sources not used: " + ineligible.map((r) => r.source_id + " (" + r.eligibility_reason + ")").join(", ") + "." }));
+    const impl = js.implementation || {};
+    s.appendChild(el("p", { class: "muted", text: "Junction support implementation " + (impl.fingerprint || "").slice(0, 16) + " ("
+      + ((impl.registry || {}).status || "?") + "); every table: evidence/junction_support/." }));
+  }
 
   section("methods", "11. Methods, definitions and provenance", "Every definition used, the parameters, the implementation identity of each module and of this report.", (s) => {
     s.appendChild(el("h3", { text: "Parameters" }));
