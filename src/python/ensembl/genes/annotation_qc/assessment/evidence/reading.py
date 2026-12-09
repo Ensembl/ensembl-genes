@@ -303,15 +303,20 @@ def _content_duplicates(reg, out: Reading) -> None:
             groups.setdefault(src.content_sha256, []).append(src)
     for members in groups.values():
         first = members[0]
+        # identical files are already registration duplicates (duplicate_of): not flagged twice
+        others = [m for m in members[1:] if m.duplicate_of != first.id and not (m.duplicate_of and m.duplicate_of == first.duplicate_of)]
         for src in members:
             if src is first:
-                src.set_check("content", "duplicate_normalised_content", "pass" if len(members) == 1 else "warn",
-                              "" if len(members) == 1 else ";".join(m.id for m in members[1:]),
-                              detail="" if len(members) == 1 else "the same normalised records as the listed sources")
-            else:
+                src.set_check("content", "duplicate_normalised_content", "warn" if others else "pass",
+                              ";".join(m.id for m in others),
+                              detail="the same normalised records as the listed sources (files differ)" if others else "")
+            elif src in others:
                 src.set_check("content", "duplicate_normalised_content", "warn", first.id,
                               detail="the same normalised records as another source (files differ): count once")
                 src.content_limitations.append("duplicate_normalised_content")
+            else:
+                src.set_check("content", "duplicate_normalised_content", "not_applicable", src.duplicate_of,
+                              detail="identical file: registration duplicate_content (duplicate_of)")
 
 
 def write(reading: Reading, directory: Path) -> dict[str, str]:
