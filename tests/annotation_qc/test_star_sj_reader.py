@@ -322,6 +322,21 @@ def test_file_and_content_digests_are_distinct_and_independent_of_encoding(tmp_p
     assert star_sj.canonical_digest(lines) == digests["plain.tab"]
 
 
+def test_same_records_in_different_files_are_flagged(tmp_path):
+    fasta = _fasta(tmp_path)
+    text = "\n".join(LINES) + "\n"
+    _write(tmp_path / "plain.tab", text)
+    with gzip.open(tmp_path / "copy.tab.gz", "wb") as handle:
+        handle.write(text.encode())
+    reg, _ = _read(tmp_path, [{"id": "a_plain", "path": "plain.tab"}, {"id": "b_gzip", "path": "copy.tab.gz"}],
+                   _assembly(fasta))
+    a, b = _src(reg, "a_plain"), _src(reg, "b_gzip")
+    assert a.sha256 != b.sha256 and a.content_sha256 == b.content_sha256 and not b.duplicate_of
+    assert _check(b, "duplicate_normalised_content").observed == "a_plain"
+    assert "duplicate_normalised_content" in b.limitations_derived
+    assert _check(a, "duplicate_normalised_content").result == "warn"
+
+
 def test_reading_is_deterministic(tmp_path):
     fasta = _fasta(tmp_path)
     path = _write(tmp_path / "a.tab", "\n".join(LINES + ["chrZ\t1\t9\t1\t1\t0\t1\t0\t5"]) + "\n")

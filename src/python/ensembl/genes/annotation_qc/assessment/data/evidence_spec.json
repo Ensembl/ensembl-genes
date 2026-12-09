@@ -281,7 +281,8 @@
   "read_failed": "(reader) the reader could not read the file as a whole",
   "seqname_map_collision": "(reader) several evidence names map to one FASTA sequence",
   "seqname_map_unreadable": "(reader) the declared seqname map could not be read",
-  "sequence_digests_unreadable": "(reader) the declared sequence digests could not be read"
+  "sequence_digests_unreadable": "(reader) the declared sequence digests could not be read",
+  "duplicate_normalised_content": "(reader) the same normalised records (content_sha256) as another source whose file differs; flagged, count once"
  },
  "limitation_codes": [
   "checksum_not_supplied",
@@ -321,7 +322,8 @@
   "read_failed",
   "seqname_map_collision",
   "seqname_map_unreadable",
-  "sequence_digests_unreadable"
+  "sequence_digests_unreadable",
+  "duplicate_normalised_content"
  ],
  "vocabularies": {
   "registration_status": {
@@ -424,7 +426,8 @@
   "low_content": "kept with their limitations (E7); no count threshold: pooling eligibility is never decided from the number of records alone",
   "registration_never_implies_usability": true,
   "reading_never_implies_support": true,
-  "records_never_dropped": "every record read gets an outcome (accepted, rejected, unresolved) and stays in the output"
+  "records_never_dropped": "every record read gets an outcome (accepted, rejected, unresolved) and stays in the output",
+  "duplicate_normalised_content": "sources with equal content_sha256 but different files are flagged (check duplicate_normalised_content, first source by id is the reference); material groups are not changed after registration"
  },
  "readers": {
   "star_sj/1": {

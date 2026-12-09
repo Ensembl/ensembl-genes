@@ -282,9 +282,36 @@ def read(reg, assembly: Assembly | None, labels: dict[str, str]) -> Reading:
             out.errors[src.id] = traceback.format_exc()
             _fail(src, f"reader_error:{type(error).__name__}: {error}"[:300], label)
             out.by_source[src.id] = SourceRead()
-        src.refresh_limitations()
-        src.sort_checks()
+    _content_duplicates(reg, out)
+    for src in reg.sources:
+        if src.id in out.by_source:
+            src.refresh_limitations()
+            src.sort_checks()
     return out
+
+
+def _content_duplicates(reg, out: Reading) -> None:
+    """Sources with identical normalised content (e.g. a plain and a gzip copy): flagged, never merged here.
+
+    File-level duplicates are found at registration (duplicate_of, material group);
+    this catches the same records in different files. The first source by id is
+    the reference; a later support assessment must count them once.
+    """
+    groups: dict[str, list] = {}
+    for src in reg.sources:
+        if src.id in out.by_source and src.processing_state != "read_failed" and src.records_valid:
+            groups.setdefault(src.content_sha256, []).append(src)
+    for members in groups.values():
+        first = members[0]
+        for src in members:
+            if src is first:
+                src.set_check("content", "duplicate_normalised_content", "pass" if len(members) == 1 else "warn",
+                              "" if len(members) == 1 else ";".join(m.id for m in members[1:]),
+                              detail="" if len(members) == 1 else "the same normalised records as the listed sources")
+            else:
+                src.set_check("content", "duplicate_normalised_content", "warn", first.id,
+                              detail="the same normalised records as another source (files differ): count once")
+                src.content_limitations.append("duplicate_normalised_content")
 
 
 def write(reading: Reading, directory: Path) -> dict[str, str]:
