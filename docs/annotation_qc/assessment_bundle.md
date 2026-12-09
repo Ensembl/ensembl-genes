@@ -329,3 +329,111 @@ in `manifest.evidence.reader_implementations` and in sources.tsv
 closure, and in no M1 module closure. `manifest.evidence.reading` holds the
 run-level reading counts (sources read, read failures, usability,
 compatibility levels, record outcomes).
+
+### Detection limits (`detection_limits/1`)
+
+A source may declare what its alignment could have detected, in
+`detection_limits` (manifest schema; every field optional, nothing is
+inferred from the observed junctions; `//` marks comments here only):
+
+```
+"detection_limits": {
+  "version": "detection_limits/1",
+  "min_intron_bp": 21, "max_intron_bp": 1000,
+  "limits_basis": {"min_intron_bp": "software_default", "max_intron_bp": "run_parameter"},
+  "sequences_searched": ["chr1", "chr2"],
+  "star": {
+    "noncanonical_filter": "RemoveNoncanonicalUnannotated",   // None | RemoveNoncanonical | RemoveNoncanonicalUnannotated | unknown
+    "two_pass_mode": "Basic",                                  // None | Basic | unknown
+    "junction_database": {"status": "pass1_junctions"},        // none | annotation | junction_list | pass1_junctions | annotation_and_pass1 | unknown
+    "sj_output_filters": {"basis": "software_default", "outSJfilterCountUniqueMin": [3, 1, 1, 1], ...}
+  }
+}
+```
+
+`junction_database.status` `annotation` (with `annotation_sha256`) and
+`junction_list` (with a path to an `sjdbList`-style file) make membership of the
+alignment-time junction database known per feature; `none` makes it known and
+empty; `pass1_junctions`, `annotation_and_pass1` and `unknown` leave it unknown.
+
+### STAR junction support (definition `2026-12.j1`, policy `star_junction_support/1`)
+
+When at least one `star_sj` source was read and the M1 gaps table exists, the
+annotated junctions are compared with the accepted STAR observations
+(`assessment/evidence/support/junctions.py`; its own scheme-3 identity
+`ev_junction_support`, separate from the reader; specification
+`assessment/data/junction_support.json`). Nothing is written to `metrics.tsv`
+and no M1 output changes.
+
+* **Populations** (from `features/gaps`, each reported separately; one feature
+  per distinct seqid, start, end, strand): `transcript_intron` (annotated
+  introns), `cds_splice_junction` (introns separating CDS), `unresolved_cds_gap`
+  (CDS gaps of CDS-only models), `other_cds_discontinuity` (sequence-correction
+  candidates and CDS gaps spanning an intron). An annotated intron or CDS gap is
+  not assumed to be a biological splice.
+* **Matching**: exact coordinates (one-based inclusive) and strand. Per source a
+  feature is `qualifying` (unique reads ≥ threshold), `unique_below_threshold`,
+  `multimapping_only`, `strand_undefined` (STAR strand 0: coordinate-only, never
+  support), `opposite_strand` (recorded; not a contradiction), `no_reads` or
+  `not_observed`. Headline threshold 2 unique reads, with levels 1 and 5 and an
+  overhang ≥ 12 sensitivity (in the same observation); STAR read units are kept.
+* **Assessability** is decided per source from declared search scope, verified
+  assembly identity (`fasta_identity_verified` or `sequence_identity_verified`)
+  and declared detection limits, before observations are looked at. Reasons
+  (`sources.tsv`, `features.tsv.gz` `per_source`, `distributions.tsv`):
+  `source_not_eligible:*`, `assembly_identity_not_verified`,
+  `search_scope_provenance_unverified`, `sequence_identity_not_verified`,
+  `sequence_not_searched`, `outside_declared_intron_length`,
+  `noncanonical_filtered`, `noncanonical_unannotated_filtered`,
+  `noncanonical_detectability_unknown`, `noncanonical_filter_unknown`,
+  `annotated_motif_unknown`; undeclared length limits leave the feature
+  assessable with the qualifier `length_limits_not_declared` (variant
+  `strict_length` makes it not assessable). Qualifying observations of features
+  outside the assessable population are counted as
+  `qualifying_outside_assessable`, never as supported.
+* **Strata**: every source; `pooled_all` (eligible sources); `pooled_independent`
+  (sources with `generation_independence` `independent`; `not_available`
+  otherwise); `pooled_all_excluding_flagged` (without `low_content` /
+  `provenance_unverified` sources). In a pool a feature is assessable if any
+  member can assess it and qualifies if any single observation qualifies:
+  reads are never summed across sources; `supported_by_assessing_source`
+  counts supported features with a qualifying observation from a source that
+  can itself assess them. Content duplicates (same `content_sha256`) never add
+  distinct sources, libraries, material groups or biosamples.
+* **Transcripts**: per chain (`transcript_introns`; `unresolved_cds_gaps` for
+  CDS-only models) `fully_supported`, `partially_supported`,
+  `no_qualifying_support`, `incompletely_assessable` (any junction not
+  assessable: never fully supported) or `not_applicable` (no junction).
+* **Observed junctions absent from the annotation** (coordinates matching no gap
+  on any strand) are listed as candidates for investigation, classed
+  `shares_splice_site`, `within_annotated_gene`, `within_gene_other_strand` or
+  `outside_annotated_genes`. They are not missing features.
+
+Agreement with observations is not proof of correctness, and no qualifying
+support is never evidence that a feature is wrong. Thresholds can be changed
+(`--junction-min-unique-reads`, `--junction-unique-read-levels`,
+`--junction-overhang-sensitivity`, `--junction-sensitivity-exclude`,
+`--junction-undeclared-length-limits`); the resolved policy and its SHA-256 are
+in `policy.json` and `manifest.evidence.junction_support`.
+
+```
+evidence/junction_support/
+  policy.json                    evidence_junction_support_policy/1.0       resolved policy, definition, specification
+  sources.tsv                    evidence_junction_support_sources/1.0      per source: eligibility, identity, search scope,
+                                                                            declared limits, groups, strata membership
+  summary.tsv                    evidence_junction_support_summary/1.0      scope x stratum x population x variant: eligible,
+                                                                            assessable, supported / assessable, outside, reasons
+  distributions.tsv              evidence_junction_support_distributions/1.0  assessability reasons, observation classes,
+                                                                            unique-read bins, unannotated classes (count / denominator)
+  features.tsv.gz                evidence_junction_support_features/1.0     one row per annotated feature, every source
+  transcript_summary.tsv         evidence_junction_support_transcript_summary/1.0  class counts per stratum and chain
+  transcripts.tsv.gz             evidence_junction_support_transcripts/1.0  one row per transcript and chain
+  unannotated_junctions.tsv.gz   evidence_junction_support_unannotated/1.0  observed junctions not in the annotation
+```
+
+If the stage cannot run, `manifest.evidence.junction_support` is
+`{"performed": false, "reason": ...}` (no `star_sj` source, reading failed, or
+no gaps table) and the other evidence and M1 outputs are unaffected; an error
+in the stage is recorded as `evidence_junction_support` in `run_info.json`.
+Unavailable strata keep their rows with `status` `not_available` or
+`not_eligible` and empty counts (never zero).
