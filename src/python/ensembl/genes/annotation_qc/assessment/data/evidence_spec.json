@@ -1,8 +1,8 @@
 {
  "spec_id": "annotation_qc.evidence",
- "definition_version": "2026-12.e1",
+ "definition_version": "2026-12.e2",
  "manifest_schema": "evidence_manifest/1.0",
- "scope": "Common evidence input and source registration only. No evidence content is read, no compatibility with the assembly or annotation is established from content, and no support metric is defined in this version.",
+ "scope": "Common evidence input, source registration and content reading. Registration observes file identity. Formats with a reader (formats.<f>.reader not 'not_implemented' or 'deferred') are parsed, validated and placed on the assessed assembly; every record gets an outcome. No support metric, threshold, pooling or confidence class is defined in this version: usability describes content and assembly compatibility only.",
  "types": {
   "protein_alignment": {
    "level": "assembly",
@@ -122,7 +122,8 @@
    "kind": "file",
    "container": false,
    "coordinate_convention": "one_based_inclusive_intron",
-   "reader": "not_implemented"
+   "reader": "star_sj/1",
+   "reader_component": "ev_star_sj"
   },
   "junction_bed": {
    "kind": "file",
@@ -265,7 +266,22 @@
   "derived_from_other_source": "derived_from declared",
   "duplicate_content": "identical observed content to another source of the run (sources.tsv duplicate_of)",
   "empty_file": "observed size 0 (or a directory without files)",
-  "format_reader_not_implemented": "no content reader exists for the format yet: content and compatibility checks are not_performed"
+  "format_reader_not_implemented": "no content reader exists for the format yet: content and compatibility checks are not_performed",
+  "content_not_read": "a reader exists for the format but was not run (registration only)",
+  "assembly_declaration_contradicted": "(reader) the declared FASTA identity matches, but observations fall outside the assessed sequences",
+  "assembly_declaration_differs": "(reader) the declared assembly.fasta.sha256 is not the assessed FASTA",
+  "assembly_matched_by_coordinates_only": "(reader) compatibility rests on names found and coordinates within bounds only",
+  "assembly_matched_by_names_and_lengths": "(reader) compatibility rests on declared names and lengths only",
+  "beyond_declared_detection_limits": "(reader) observed values outside the declared detection_limits",
+  "duplicate_records": "(reader) duplicate junction lines (rejected, never summed)",
+  "final_newline_missing": "(reader) the last line is not terminated: the file may be truncated",
+  "invalid_records": "(reader) lines that are not valid records (kept in the invalid-record table)",
+  "motif_strand_inconsistent": "(reader) canonical-motif observations with an inconsistent strand (rejected)",
+  "no_observations": "(reader) read, no records (an empty file cannot tell a failed run from a run without observations)",
+  "read_failed": "(reader) the reader could not read the file as a whole",
+  "seqname_map_collision": "(reader) several evidence names map to one FASTA sequence",
+  "seqname_map_unreadable": "(reader) the declared seqname map could not be read",
+  "sequence_digests_unreadable": "(reader) the declared sequence digests could not be read"
  },
  "limitation_codes": [
   "checksum_not_supplied",
@@ -291,7 +307,21 @@
   "coverage_scaling_unknown",
   "duplicate_content",
   "empty_file",
-  "format_reader_not_implemented"
+  "format_reader_not_implemented",
+  "content_not_read",
+  "assembly_declaration_contradicted",
+  "assembly_declaration_differs",
+  "assembly_matched_by_coordinates_only",
+  "beyond_declared_detection_limits",
+  "duplicate_records",
+  "final_newline_missing",
+  "invalid_records",
+  "motif_strand_inconsistent",
+  "no_observations",
+  "read_failed",
+  "seqname_map_collision",
+  "seqname_map_unreadable",
+  "sequence_digests_unreadable"
  ],
  "vocabularies": {
   "registration_status": {
@@ -301,17 +331,18 @@
   "processing_state": {
    "declared": "listed in a manifest; registration not attempted",
    "registration_failed": "registration attempted and failed",
-   "registered": "file identity observed; contents NOT read, parsed or validated",
-   "read": "contents parsed by a format reader (later milestones)",
-   "compatibility_checked": "content compatibility with the assembly/annotation established (later milestones)",
+   "registered": "file identity observed; contents NOT read, parsed or validated (no reader for the format, or reading not run)",
+   "read_failed": "a reader was run and the file could not be read as a whole (unsupported or corrupt compression, I/O, reader error)",
+   "read": "contents parsed and validated by a format reader; assembly compatibility not checked (no FASTA)",
+   "compatibility_checked": "contents read and every observation placed on the assessed FASTA",
    "assessed": "support metrics computed (later milestones)"
   },
   "usability": {
-   "not_determined": "registered only: whether the contents can be used is unknown",
-   "unusable": "cannot be used (registration failed, or empty)",
-   "usable": "reserved for later milestones (after reading and compatibility checks)",
-   "usable_with_limitations": "reserved for later milestones",
-   "incompatible": "reserved for later milestones"
+   "not_determined": "registered only, or read without a FASTA: whether the records can be used is unknown",
+   "unusable": "registration or reading failed, no valid record, or no accepted record",
+   "usable": "records accepted, no content or compatibility limitation (not support for the annotation)",
+   "usable_with_limitations": "records accepted, with content or compatibility limitations (usability_reason)",
+   "incompatible": "observations exist and none is inside an assessed sequence"
   },
   "declared_checksum": {
    "matched": "observed SHA-256 equals the declared one (file identity only; says nothing about content validity)",
@@ -352,7 +383,7 @@
    "not_applicable": "assembly-level source"
   },
   "attachment": {
-   "not_determined": "content compatibility with the annotation not checked (no reader)",
+   "not_determined": "content compatibility with the annotation not checked (no annotation-level reader yet)",
    "not_applicable": "assembly-level source"
   },
   "material_group_basis": [
@@ -361,6 +392,21 @@
    "shared_library_id",
    "shared_run_accession",
    "duplicate_content"
+  ],
+  "record_status": [
+   "accepted",
+   "rejected",
+   "unresolved"
+  ],
+  "assembly_compatibility": [
+   "fasta_identity_verified",
+   "sequence_identity_verified",
+   "sequence_dictionary_compatible",
+   "coordinates_compatible",
+   "partial",
+   "incompatible",
+   "not_applicable",
+   "not_checked"
   ]
  },
  "policy": {
@@ -375,7 +421,71 @@
   "material_groups": "union of declared material_group, shared sample.library_id, shared sample.run_accession and identical content",
   "derived_sources": "a derived source belongs to its own material group but never adds a line of evidence; it is reported beside its parents",
   "duplicate_content": "kept and registered, marked duplicate_of the first source (by id) with the same content; never counted twice",
-  "low_content": "kept with their limitations (E7); thresholds deferred to the type modules",
-  "registration_never_implies_usability": true
+  "low_content": "kept with their limitations (E7); no count threshold: pooling eligibility is never decided from the number of records alone",
+  "registration_never_implies_usability": true,
+  "reading_never_implies_support": true,
+  "records_never_dropped": "every record read gets an outcome (accepted, rejected, unresolved) and stays in the output"
+ },
+ "readers": {
+  "star_sj/1": {
+   "format": "star_sj",
+   "component": "ev_star_sj",
+   "fields": {
+    "seqname": "column 1: sequence region as in the STAR genome index",
+    "start": "column 2: first intron base, 1-based (held internally as start0 = start - 1)",
+    "end": "column 3: last intron base, 1-based inclusive (= internal half-open end)",
+    "strand_code": "column 4: 0 undefined, 1 +, 2 - (written also as strand '.', '+', '-')",
+    "motif_code": "column 5: 0 non-canonical, 1 GT/AG, 2 CT/AC, 3 GC/AG, 4 CT/GC, 5 AT/AC, 6 GT/AT",
+    "star_annotated": "column 6: 0/1; in two-pass mode also every junction found in pass 1 (not independent of the reads)",
+    "unique_reads": "column 7: uniquely mapping reads crossing the junction (mates or fragments, as aligned)",
+    "multimapping_reads": "column 8: multi-mapping reads crossing the junction",
+    "max_overhang": "column 9: maximum spliced-alignment overhang"
+   },
+   "coordinates": "input one_based_inclusive_intron; internal zero_based_half_open (assessment/model.py convention); output one_based_inclusive (start/end equal STAR columns 2-3)",
+   "strand": "kept as reported; undefined (0, '.') stays undefined and is never assigned to both strands",
+   "compression": "plain or gzip (including BGZF), detected from content; bzip2, xz and zstd are recognised and refused (read_failed: unsupported_compression)",
+   "invalid_line": "not nine tab-separated fields; a non-integer or negative number; start < 1; end < start; strand not 0-2; motif not 0-6; annotated not 0/1; empty or whitespace seqname; not UTF-8; blank line. Kept with every reason and the SHA-256 of the raw line",
+   "duplicates": "key (seqname, start, end). Identical copies: the lowest line is accepted, the others rejected (duplicate_exact). Copies with different values: all rejected (duplicate_conflicting). Read counts are never summed",
+   "motif_strand": "a canonical motif (1-6) with strand 0 or the opposite strand is rejected (motif_strand_inconsistent); a non-canonical motif accepts any strand code",
+   "thresholds": "none: no read-count, overhang, motif or intron-length filter is applied",
+   "content_digest": "content_sha256 = SHA-256 of 'star_sj_canonical/1\\n' + sorted lines (seqname, start, end, strand_code, motif_code, star_annotated, unique_reads, multimapping_reads, max_overhang; integers in canonical decimal; one per valid observation) and '#invalid TAB sha256(raw line)' (one per invalid line), each LF-terminated. Independent of compression, line order and line endings; recomputable from the written tables",
+   "profile": "source_profiles.tsv: counts, strand / motif / annotated distributions, nearest-rank quantiles (min, p10, p25, median, p75, p90, max, sum, zero) of unique reads, multimapping reads, max overhang and intron length over valid observations, invalid and outcome reasons, observations per sequence region. Properties of the source, not of annotation support"
+  }
+ },
+ "record_outcomes": {
+  "accepted": "valid, no content rule rejects it, placed inside an assessed sequence",
+  "rejected": "invalid line, duplicate_exact, duplicate_conflicting, motif_strand_inconsistent, out_of_bounds or declared_sequence_differs (kept in the output with its reason)",
+  "unresolved": "valid, but its sequence is not in the assessed FASTA (sequence_not_in_assembly) or no FASTA was supplied (assembly_not_checked)",
+  "invariant": "records_read = records_accepted + records_rejected + records_unresolved; records_read = records_valid + records_invalid"
+ },
+ "assembly_compatibility": {
+  "placement": {
+   "in_bounds": "sequence in the FASTA and 0 <= start0 < end <= length",
+   "out_of_bounds": "sequence in the FASTA, interval not inside it",
+   "not_in_assembly": "(mapped) sequence name not in the FASTA",
+   "declared_sequence_differs": "the source declares a length or MD5 for the sequence that differs from the assessed FASTA",
+   "not_checked": "no FASTA supplied"
+  },
+  "levels": {
+   "fasta_identity_verified": "every observation in bounds and the declared assembly.fasta.sha256 equals the assessed FASTA",
+   "sequence_identity_verified": "every observation in bounds and every observed sequence has a declared MD5 (assembly.sequence_digests) equal to the assessed sequence",
+   "sequence_dictionary_compatible": "every observation in bounds and every observed sequence has a declared length equal to the assessed one",
+   "coordinates_compatible": "every observation in bounds; sequence identity NOT established (coordinates within bounds never establish identity)",
+   "partial": "some observations in bounds, some not",
+   "incompatible": "observations exist and none is in bounds",
+   "not_applicable": "no observations",
+   "not_checked": "no FASTA supplied"
+  },
+  "order": "strongest level that holds, in the order above; a declaration contradicted by content is kept, flagged (assembly_declaration_contradicted) and never overridden",
+  "seqname_map": "assembly.seqname_map: evidence -> FASTA names, --seqname-map format; unmapped names are used as written",
+  "sequence_digests": "assembly.sequence_digests: TSV name, length, md5 (upper-cased sequence); md5 may be empty (dictionary only)",
+  "strain": "the sample's strain is recorded (sources.tsv strain) and never used for assembly compatibility, which concerns the assembly the evidence was aligned to",
+  "search_status": {
+   "observed": "at least one accepted observation on the sequence",
+   "searched_none_observed": "no observation; the sequence was searched (declared in detection_limits.sequences_searched, or the evidence was aligned to this very FASTA: fasta_identity_verified)",
+   "not_searched": "no observation; detection_limits.sequences_searched is declared and excludes the sequence",
+   "unknown_none_observed": "no observation; whether the sequence was searched is unknown",
+   "observed_not_in_assembly": "evidence sequence name absent from the FASTA (its observations are unresolved)"
+  }
  }
 }

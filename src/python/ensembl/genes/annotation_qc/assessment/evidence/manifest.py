@@ -71,6 +71,7 @@ class DeclaredSource:
     path: str  # resolved; volatile (run_info.json only)
     manifest: str  # manifest file name
     record: dict  # merged declaration (path as declared)
+    manifest_dir: str = ""  # resolves auxiliary paths (assembly.seqname_map, assembly.sequence_digests); volatile
 
 
 @dataclass
@@ -303,6 +304,7 @@ def load(paths: list[str | Path]) -> ManifestSet:
             result.sources.append(DeclaredSource(
                 id=sid, type=kind, format=fmt, level=tspec["level"],
                 path=resolve_path(merged["path"], manifest_dir), manifest=path.name, record=merged,
+                manifest_dir=str(manifest_dir),
             ))
 
     ids = {s.id for s in result.sources}

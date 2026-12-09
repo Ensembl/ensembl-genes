@@ -70,11 +70,11 @@
     },
     "sequence_digests": {
      "type": "string",
-     "description": "Optional TSV path: name, length, md5 of the upper-cased sequence."
+     "description": "Optional TSV path (relative to the manifest): name, length, md5 of the upper-cased sequence of the assembly the evidence was aligned to; md5 may be empty (a names-and-lengths dictionary). Compared with the assessed FASTA by content readers."
     },
     "seqname_map": {
      "type": "string",
-     "description": "Optional path: evidence seqname -> FASTA seqname (format of --seqname-map)."
+     "description": "Optional path (relative to the manifest): evidence seqname -> FASTA seqname (format of --seqname-map); unmapped names are used as written."
     }
    }
   },
