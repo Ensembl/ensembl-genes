@@ -647,16 +647,19 @@
       : fmtInt(+r.supported_assessable) + " / " + fmtInt(+r.assessable) + " (" + (100 * (+r.supported_assessable_fraction)).toFixed(1) + "%)";
     const pol = js.policy || {};
     s.appendChild(el("h3", { text: "STAR junction support" }));
-    s.appendChild(el("p", { class: "muted", text: "Exact coordinates and strand; headline: at least " + pol.headline_min_unique_reads
+    s.appendChild(el("p", { class: "muted", text: "Exact coordinates and strand; headline: a qualifying observation in the supplied filtered STAR output, "
+      + "at least " + pol.headline_min_unique_reads
       + " unique reads in one observation of one source (reads never summed; multimapping-only and undefined-strand observations are not support). "
       + "Fractions are supported / assessable: a feature is assessable only where the source's search scope, verified assembly identity and declared "
-      + "detection limits allow its absence to be interpreted, decided before looking at observations. Positives outside that population are counted separately. "
+      + "detection limits allow its absence to be interpreted, decided before looking at observations; in pools, support must come from a source that can "
+      + "itself assess the feature. Support from any usable assembly-verified source, and positives outside the assessable population, are counted separately. "
       + "Definition " + (js.definition_version || "?") + ", policy " + (js.policy_id || "?") + " (evidence/junction_support/policy.json)." }));
     const head = J.summary.filter((r) => r.scope === "all" && r.headline === "true");
-    s.appendChild(table(["stratum", "population", "eligible_features", "supported / assessable", "qualifying_outside_assessable",
-      "supported_by_assessing_source", "identity_basis", "qualifiers"],
+    s.appendChild(table(["stratum", "population", "eligible_features", "supported / assessable", "supported_verified_source",
+      "qualifying_non_assessing_only", "qualifying_outside_assessable", "identity_basis", "qualifiers"],
       head.map((r) => Object.assign({}, r, { "supported / assessable": frac(r) })),
-      { mono: ["stratum"], numeric: ["eligible_features", "qualifying_outside_assessable", "supported_by_assessing_source"] }));
+      { mono: ["stratum"], numeric: ["eligible_features", "supported_verified_source", "qualifying_non_assessing_only",
+        "qualifying_outside_assessable"] }));
     const pools = ["pooled_all", "pooled_all_excluding_flagged", "pooled_independent"];
     const sens = J.summary.filter((r) => r.scope === "all" && pools.includes(r.stratum)
       && (r.population === "transcript_intron" || r.population === "cds_splice_junction"));
@@ -692,9 +695,11 @@
       s.appendChild(el("h4", { text: "Not assessable in pooled_all: reasons" }));
       s.appendChild(table(["population", "value", "count", "denominator"], reasons, { mono: ["value"], numeric: ["count", "denominator"] }));
     }
-    const un = J.distributions.filter((r) => r.population === "unannotated_junction");
+    const un = J.distributions.filter((r) => r.population === "observed_junction");
     if (un.length) {
-      s.appendChild(el("h4", { text: "Observed junctions absent from this annotation (candidates for investigation)" }));
+      s.appendChild(el("h4", { text: "Observed junctions by coordinate match (novel coordinates: candidates for investigation)" }));
+      s.appendChild(el("p", { class: "muted", text: "Opposite-strand and undefined-strand coordinate matches are recorded separately: never "
+        + "contradictions, never exact annotated matches. location_class applies to novel coordinates only." }));
       s.appendChild(table(["variable", "value", "count", "denominator"], un, { mono: ["value"], numeric: ["count", "denominator"] }));
     }
     const ineligible = J.sources.filter((r) => r.eligible !== "true");

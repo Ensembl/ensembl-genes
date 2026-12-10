@@ -356,7 +356,7 @@ inferred from the observed junctions; `//` marks comments here only):
 alignment-time junction database known per feature; `none` makes it known and
 empty; `pass1_junctions`, `annotation_and_pass1` and `unknown` leave it unknown.
 
-### STAR junction support (definition `2026-12.j1`, policy `star_junction_support/1`)
+### STAR junction support (definition `2026-12.j2`, policy `star_junction_support/1`)
 
 When at least one `star_sj` source was read and the M1 gaps table exists, the
 annotated junctions are compared with the accepted STAR observations
@@ -375,8 +375,14 @@ and no M1 output changes.
   feature is `qualifying` (unique reads ≥ threshold), `unique_below_threshold`,
   `multimapping_only`, `strand_undefined` (STAR strand 0: coordinate-only, never
   support), `opposite_strand` (recorded; not a contradiction), `no_reads` or
-  `not_observed`. Headline threshold 2 unique reads, with levels 1 and 5 and an
-  overhang ≥ 12 sensitivity (in the same observation); STAR read units are kept.
+  `not_observed`. Headline: a qualifying observation in the supplied, already
+  filtered STAR output, at least 2 unique reads in one observation, with levels 1
+  and 5 and an overhang ≥ 12 sensitivity (in the same observation); STAR read
+  units are kept. STAR writes a junction outside its alignment-time database when
+  it passes `--outSJfilterCountUniqueMin` **or** `--outSJfilterCountTotalMin`
+  (alternatives); when both declared minima exceed the lowest reported level the
+  source carries `output_filter_above_threshold:<motif>:unique>=U|total>=T`
+  (recorded only, not assessability).
 * **Assessability** is decided per source from declared search scope, verified
   assembly identity (`fasta_identity_verified` or `sequence_identity_verified`)
   and declared detection limits, before observations are looked at. Reasons
@@ -395,19 +401,29 @@ and no M1 output changes.
   (sources with `generation_independence` `independent`; `not_available`
   otherwise); `pooled_all_excluding_flagged` (without `low_content` /
   `provenance_unverified` sources). In a pool a feature is assessable if any
-  member can assess it and qualifies if any single observation qualifies:
-  reads are never summed across sources; `supported_by_assessing_source`
-  counts supported features with a qualifying observation from a source that
-  can itself assess them. Content duplicates (same `content_sha256`) never add
-  distinct sources, libraries, material groups or biosamples.
+  member can assess it. **Primary support** (`supported_assessable`, the
+  fraction's numerator; features `supported`) needs a qualifying observation
+  from a member that can itself assess the feature. `supported_verified_source`
+  (informative) counts assessable features with a qualifying observation from
+  any usable, assembly-verified member; `qualifying_non_assessing_only` those
+  whose qualifying observations all come from members that cannot assess them
+  (feature status `qualifying_non_assessing_only`). Reads are never summed
+  across sources. Probable, circular and unknown relations are not independent.
+  Content duplicates (same `content_sha256`) never add distinct sources,
+  libraries, material groups or biosamples.
 * **Transcripts**: per chain (`transcript_introns`; `unresolved_cds_gaps` for
   CDS-only models) `fully_supported`, `partially_supported`,
   `no_qualifying_support`, `incompletely_assessable` (any junction not
   assessable: never fully supported) or `not_applicable` (no junction).
-* **Observed junctions absent from the annotation** (coordinates matching no gap
-  on any strand) are listed as candidates for investigation, classed
-  `shares_splice_site`, `within_annotated_gene`, `within_gene_other_strand` or
-  `outside_annotated_genes`. They are not missing features.
+* **Observed junctions** (every distinct accepted observation of an eligible
+  source) are classed by `coordinate_match`: `exact_strand_match`,
+  `opposite_strand_coordinate_match` and `undefined_strand_coordinate_match`
+  (annotated coordinates, but not an exact annotated match and never a
+  contradiction) or `novel_coordinates`. Novel ones get a `location_class`
+  (`shares_splice_site` with an annotated transcript intron,
+  `within_annotated_gene`, `within_gene_other_strand`,
+  `outside_annotated_genes`): candidates for investigation, not missing
+  features.
 
 Agreement with observations is not proof of correctness, and no qualifying
 support is never evidence that a feature is wrong. Thresholds can be changed
@@ -421,14 +437,17 @@ evidence/junction_support/
   policy.json                    evidence_junction_support_policy/1.0       resolved policy, definition, specification
   sources.tsv                    evidence_junction_support_sources/1.0      per source: eligibility, identity, search scope,
                                                                             declared limits, groups, strata membership
-  summary.tsv                    evidence_junction_support_summary/1.0      scope x stratum x population x variant: eligible,
-                                                                            assessable, supported / assessable, outside, reasons
+  summary.tsv                    evidence_junction_support_summary/2.0      scope x stratum x population x variant: eligible,
+                                                                            assessable, supported / assessable (primary),
+                                                                            verified-source, non-assessing-only, outside
   distributions.tsv              evidence_junction_support_distributions/1.0  assessability reasons, observation classes,
-                                                                            unique-read bins, unannotated classes (count / denominator)
-  features.tsv.gz                evidence_junction_support_features/1.0     one row per annotated feature, every source
-  transcript_summary.tsv         evidence_junction_support_transcript_summary/1.0  class counts per stratum and chain
-  transcripts.tsv.gz             evidence_junction_support_transcripts/1.0  one row per transcript and chain
-  unannotated_junctions.tsv.gz   evidence_junction_support_unannotated/1.0  observed junctions not in the annotation
+                                                                            unique-read bins, coordinate-match and location
+                                                                            classes of observed junctions (count / denominator)
+  features.tsv.gz                evidence_junction_support_features/2.0     one row per annotated feature, every source
+  transcript_summary.tsv         evidence_junction_support_transcript_summary/2.0  class counts per stratum and chain
+  transcripts.tsv.gz             evidence_junction_support_transcripts/2.0  one row per transcript and chain
+  observed_junctions.tsv.gz      evidence_junction_support_observed_junctions/1.0  every observed junction, coordinate match,
+                                                                            location class of novel coordinates
 ```
 
 If the stage cannot run, `manifest.evidence.junction_support` is
@@ -437,3 +456,11 @@ no gaps table) and the other evidence and M1 outputs are unaffected; an error
 in the stage is recorded as `evidence_junction_support` in `run_info.json`.
 Unavailable strata keep their rows with `status` `not_available` or
 `not_eligible` and empty counts (never zero).
+
+Definition `2026-12.j2` (M2.1c) replaces `2026-12.j1` (M2.1b): primary pooled
+support from assessing sources (j1 counted any eligible source and reported
+`supported_by_assessing_source` beside it), observed junctions by coordinate
+match (j1 listed only junctions at no annotated coordinates, as
+`unannotated_junctions.tsv.gz`), and the output-filter qualifier treating
+STAR's unique and total minima as alternatives. The decisions are recorded in
+`junction_support.json` (`decisions`).

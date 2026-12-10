@@ -167,7 +167,8 @@ def load(bundle: Path) -> dict:
         js_summary = _read(js_dir / "summary.tsv")
         if js_summary is not None:  # M2.1b: STAR junction support
             js_dist = _read(js_dir / "distributions.tsv")
-            keep = js_dist["variable"].isin(["assessability", "observation_class", "class"]) if js_dist is not None else None
+            keep = js_dist["variable"].isin(["assessability", "observation_class", "coordinate_match", "location_class"]) \
+                if js_dist is not None else None
             js_tx = _read(js_dir / "transcript_summary.tsv")
             js_src = _read(js_dir / "sources.tsv")
             junction = {
