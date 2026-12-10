@@ -1,0 +1,27 @@
+# Exact runtime versions of the environment in which the unified assessment builds were
+# registered (M1 closure 41898d3 to M2.1c 8ebd281; Python 3.13.13, conda-forge, macOS arm64).
+# Scheme-3 implementation identities include the Python and third-party versions, so a run
+# reports registry status `verified` only in an environment with these versions (and the same
+# Python version); with other versions it reports `current_checkout` when the files are
+# identical. Use as a pip constraints file:
+#     python3.13 -m venv venv && venv/bin/python -m pip install -c src/python/ensembl/genes/annotation_qc/constraints-unified-m2.txt .
+biopython==1.88
+certifi==2026.10.19
+charset-normalizer==3.5.2
+gtfreader==0.3.0
+idna==3.20
+natsort==8.4.0
+numpy==2.5.4
+pandas==3.0.6
+pyfaidx==0.9.1
+PyMySQL==1.2.3
+pyranges1==1.4.5
+python-dateutil==2.9.0.post0
+requests==2.34.2
+ruranges==0.2.7
+six==1.17.0
+SQLAlchemy==2.1.5
+tabulate==0.10.0
+typing_extensions==4.16.0
+urllib3==2.8.0
+xmltodict==1.0.4

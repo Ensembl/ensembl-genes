@@ -107,7 +107,7 @@ package-dir = {"" = "src/python"}
 "ensembl.genes.annotation_qc.dashboard" = ["static/*"]
 "ensembl.genes.annotation_qc.assessment" = ["data/*.json"]
 "ensembl.genes.annotation_qc.report" = ["templates/*"]
-"ensembl.genes.annotation_qc" = ["constraints-mammal-v1.txt", "config/*", "examples/handover_mini/*", "examples/handover_mini/*/*", "examples/assess_mini/*", "examples/assess_mini/*/*", "examples/assess_mini/*/*/*"]
+"ensembl.genes.annotation_qc" = ["constraints-mammal-v1.txt", "constraints-unified-m2.txt", "config/*", "examples/handover_mini/*", "examples/handover_mini/*/*", "examples/assess_mini/*", "examples/assess_mini/*/*", "examples/assess_mini/*/*/*"]
 
 [tool.mypy]
 ignore_missing_imports = true
