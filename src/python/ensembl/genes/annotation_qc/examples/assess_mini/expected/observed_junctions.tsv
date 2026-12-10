@@ -1,0 +1,6 @@
+seqid	start	end	strand	motif	coordinate_match	annotated_strands	location_class	max_unique_reads	sources
+1	201	300	+	GT/AG	exact_strand_match	+		12	sample1;sample2
+1	401	500	+	GT/AG	exact_strand_match	+		3	sample1;sample2
+1	1181	1300	-	non_canonical	exact_strand_match	-		0	sample2
+1	1201	1300	-	CT/AC	novel_coordinates		shares_splice_site	8	sample1
+1	2101	2200	+	non_canonical	novel_coordinates		within_annotated_gene	3	sample1

@@ -1,0 +1,21 @@
+stratum	population	status	eligible_features	assessable	supported_assessable	supported_assessable_fraction	supported_verified_source	qualifying_non_assessing_only	qualifying_outside_assessable
+sample1	transcript_intron	ok	3	3	1	0.333333	1	0	0
+sample1	cds_splice_junction	ok	3	3	1	0.333333	1	0	0
+sample1	unresolved_cds_gap	ok	0	0	0		0	0	0
+sample1	other_cds_discontinuity	ok	0	0	0		0	0	0
+sample2	transcript_intron	ok	3	3	2	0.666667	2	0	0
+sample2	cds_splice_junction	ok	3	3	2	0.666667	2	0	0
+sample2	unresolved_cds_gap	ok	0	0	0		0	0	0
+sample2	other_cds_discontinuity	ok	0	0	0		0	0	0
+pooled_all	transcript_intron	ok	3	3	2	0.666667	2	0	0
+pooled_all	cds_splice_junction	ok	3	3	2	0.666667	2	0	0
+pooled_all	unresolved_cds_gap	ok	0	0	0		0	0	0
+pooled_all	other_cds_discontinuity	ok	0	0	0		0	0	0
+pooled_independent	transcript_intron	ok	3	3	2	0.666667	2	0	0
+pooled_independent	cds_splice_junction	ok	3	3	2	0.666667	2	0	0
+pooled_independent	unresolved_cds_gap	ok	0	0	0		0	0	0
+pooled_independent	other_cds_discontinuity	ok	0	0	0		0	0	0
+pooled_all_excluding_flagged	transcript_intron	ok	3	3	2	0.666667	2	0	0
+pooled_all_excluding_flagged	cds_splice_junction	ok	3	3	2	0.666667	2	0	0
+pooled_all_excluding_flagged	unresolved_cds_gap	ok	0	0	0		0	0	0
+pooled_all_excluding_flagged	other_cds_discontinuity	ok	0	0	0		0	0	0

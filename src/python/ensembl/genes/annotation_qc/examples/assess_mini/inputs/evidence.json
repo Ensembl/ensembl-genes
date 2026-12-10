@@ -1,0 +1,95 @@
+{
+ "evidence_manifest": "1.0",
+ "description": "SYNTHETIC assessment example: two STAR SJ.out.tab files on the example genome (not biological evidence).",
+ "defaults": {
+  "type": "splice_junctions",
+  "format": "star_sj",
+  "library": {
+   "technology": "illumina",
+   "layout": "paired",
+   "strandedness": "unknown"
+  },
+  "software": {
+   "name": "STAR",
+   "version": "synthetic"
+  },
+  "generation": {
+   "default_relation": "no"
+  },
+  "provenance": {
+   "status": "recorded",
+   "recorded_in": "make_inputs.py"
+  },
+  "limitations": [
+   "synthetic"
+  ]
+ },
+ "sources": [
+  {
+   "id": "sample1",
+   "path": "star/sample1.SJ.out.tab",
+   "assembly": {
+    "accession": "SYN1-example",
+    "fasta": {
+     "name": "genome.fa",
+     "sha256": "460b0c003659a9ea3175be85a3c7f246edd7a0b8591c33ebe411b81c2d193c37"
+    }
+   },
+   "detection_limits": {
+    "version": "detection_limits/1",
+    "min_intron_bp": 21,
+    "max_intron_bp": 500000,
+    "limits_basis": {
+     "min_intron_bp": "software_default",
+     "max_intron_bp": "run_parameter"
+    },
+    "star": {
+     "noncanonical_filter": "None",
+     "two_pass_mode": "None",
+     "junction_database": {
+      "status": "none"
+     }
+    }
+   },
+   "sample": {
+    "run_accession": "SYNR1",
+    "library_id": "SYNL1",
+    "biosample": "SYNS1",
+    "tissue": "liver"
+   }
+  },
+  {
+   "id": "sample2",
+   "path": "star/sample2.SJ.out.tab.gz",
+   "assembly": {
+    "accession": "SYN1-example",
+    "fasta": {
+     "name": "genome.fa",
+     "sha256": "460b0c003659a9ea3175be85a3c7f246edd7a0b8591c33ebe411b81c2d193c37"
+    }
+   },
+   "detection_limits": {
+    "version": "detection_limits/1",
+    "min_intron_bp": 21,
+    "max_intron_bp": 500000,
+    "limits_basis": {
+     "min_intron_bp": "software_default",
+     "max_intron_bp": "run_parameter"
+    },
+    "star": {
+     "noncanonical_filter": "None",
+     "two_pass_mode": "None",
+     "junction_database": {
+      "status": "none"
+     }
+    }
+   },
+   "sample": {
+    "run_accession": "SYNR2",
+    "library_id": "SYNL2",
+    "biosample": "SYNS2",
+    "tissue": "brain"
+   }
+  }
+ ]
+}

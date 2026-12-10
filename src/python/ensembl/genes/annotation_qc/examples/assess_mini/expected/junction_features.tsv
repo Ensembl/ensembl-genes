@@ -1,0 +1,4 @@
+seqid	start	end	strand	motif	populations	pooled_all_status	per_source
+1	201	300	+	GT-AG	transcript_intron;cds_splice_junction	supported	sample1:qualifying:12:A;sample2:qualifying:5:A
+1	401	500	+	GT-AG	transcript_intron;cds_splice_junction	supported	sample1:unique_below_threshold:1:A;sample2:qualifying:3:A
+1	1181	1300	-	other	transcript_intron;cds_splice_junction	no_qualifying_support	sample1:not_observed:0:A;sample2:multimapping_only:0:A
