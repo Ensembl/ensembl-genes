@@ -1,5 +1,11 @@
 # Annotation QC
 
+> **Start here:** [`docs/annotation_qc/QUICKSTART.md`](../../../../../docs/annotation_qc/QUICKSTART.md)
+> (tested installation and commands, runnable example `examples/assess_mini`) and
+> [`docs/annotation_qc/HANDOVER.md`](../../../../../docs/annotation_qc/HANDOVER.md) (repository
+> ownership, branches, limitations). STAR junction evidence (`assess --evidence`) is described in
+> [`docs/annotation_qc/assessment_bundle.md`](../../../../../docs/annotation_qc/assessment_bundle.md).
+
 ## Assess one annotation (`annotation-qc assess`)
 
 `annotation-qc assess` is a standalone structural assessment of one annotation from
@@ -74,8 +80,8 @@ package's declared dependencies (pandas, pyranges1 ≥ 1.3, pyfaidx). Plots need
 optional `plots` extra (matplotlib).
 
 ```bash
-pip install "ensembl-genes"               # core comparison (an editable install is not needed)
-pip install "ensembl-genes[plots]"        # optional: --plots-per-category
+python -m pip install /path/to/ensembl-genes            # a checkout of this branch (not on PyPI); no editable install needed
+python -m pip install "/path/to/ensembl-genes[plots]"   # optional: --plots-per-category
 ```
 
 The comparator is standalone: it needs only the query, the reference and (recommended)

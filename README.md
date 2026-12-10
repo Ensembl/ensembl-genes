@@ -5,6 +5,16 @@ This repository contains Python code supporting Ensembl Genes workflows, includi
 
 The repository is structured as an installable Python package, enabling code reuse across pipelines, notebooks, and command-line tools.
 
+## Annotation QC (`annotation-qc`)
+
+Structural assessment of genome annotations (`annotation-qc assess`), with an optional reference
+comparison and STAR junction evidence, portable HTML reports, and the comparator, benchmark and
+dashboard. Code: `src/python/ensembl/genes/annotation_qc`. Start with
+[`docs/annotation_qc/QUICKSTART.md`](docs/annotation_qc/QUICKSTART.md) (tested installation in a
+fresh environment, commands, runnable example) and
+[`docs/annotation_qc/HANDOVER.md`](docs/annotation_qc/HANDOVER.md). Use a non-editable install in
+its own environment for running assessments; the editable install below is for development.
+
 ## Installation & Dependency Management
 
 All Python dependencies should be declared in pyproject.toml.
