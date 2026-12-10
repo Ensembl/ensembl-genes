@@ -147,3 +147,11 @@ cython_debug/
 # Nextflow
 .nextflow
 .DS_Store
+
+# Local agent / tool configuration and caches (never part of the package)
+.claude/
+.ruff_cache/
+
+# annotation-qc: result bundles and dashboard workspaces written by local runs
+qc/
+annotation_qc_results/
