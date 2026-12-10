@@ -3,7 +3,7 @@ STAR junction support assessment (component ev_junction_support, policy star_jun
 
 Compares annotated junction features (from the M1 gaps table) with the accepted,
 normalised STAR observations of the reading stage. Definitions, policy and
-vocabularies: assessment/data/junction_support.json (definition 2026-12.j1).
+vocabularies: assessment/data/junction_support.json (definition 2026-12.j2).
 
     features     four populations, distinct by (seqid, start, end, strand), one-based
                  inclusive: transcript_intron, cds_splice_junction (subset),
@@ -13,13 +13,16 @@ vocabularies: assessment/data/junction_support.json (definition 2026-12.j1).
                  not_observed) and assessability, decided from the source's eligibility,
                  established search scope, verified assembly identity and declared
                  detection limits only -- never from the observation itself
-    strata       every source; pooled_all (union of qualifying observations: one
-                 observation of one source meets the threshold, reads never summed);
-                 pooled_independent; pooled_all_excluding_flagged (sensitivity)
+    strata       every source; pooled_all (a feature is supported when one observation
+                 of a source that can itself assess it meets the threshold, reads never
+                 summed; support from any usable assembly-verified source is counted
+                 separately); pooled_independent; pooled_all_excluding_flagged
     variants     unique-read levels (headline 2; 1 and 5), overhang sensitivity,
                  strict length limits
     transcripts  junction-chain classes; single-exon models are not applicable
-    unannotated  observed junctions absent from the annotation (candidates only)
+    observed     every observed junction by coordinate match (exact strand, opposite
+                 strand, undefined strand, novel coordinates); novel ones are located
+                 relative to the annotation (candidates for investigation only)
 
 Nothing here changes the reader, the observations or an M1 value. Support is
 agreement with observations; no qualifying support is never evidence that a
@@ -57,21 +60,22 @@ MOTIF_CLASS_INDEX = {"non_canonical": 0, "GT-AG": 1, "GC-AG": 2, "AT-AC": 3}  # 
 FILE_SCHEMAS = {
     "evidence/junction_support/policy.json": "evidence_junction_support_policy/1.0",
     "evidence/junction_support/sources.tsv": "evidence_junction_support_sources/1.0",
-    "evidence/junction_support/summary.tsv": "evidence_junction_support_summary/1.0",
+    "evidence/junction_support/summary.tsv": "evidence_junction_support_summary/2.0",
     "evidence/junction_support/distributions.tsv": "evidence_junction_support_distributions/1.0",
-    "evidence/junction_support/features.tsv.gz": "evidence_junction_support_features/1.0",
-    "evidence/junction_support/transcript_summary.tsv": "evidence_junction_support_transcript_summary/1.0",
-    "evidence/junction_support/transcripts.tsv.gz": "evidence_junction_support_transcripts/1.0",
-    "evidence/junction_support/unannotated_junctions.tsv.gz": "evidence_junction_support_unannotated/1.0",
+    "evidence/junction_support/features.tsv.gz": "evidence_junction_support_features/2.0",
+    "evidence/junction_support/transcript_summary.tsv": "evidence_junction_support_transcript_summary/2.0",
+    "evidence/junction_support/transcripts.tsv.gz": "evidence_junction_support_transcripts/2.0",
+    "evidence/junction_support/observed_junctions.tsv.gz": "evidence_junction_support_observed_junctions/1.0",
 }
 SUMMARY_COLUMNS = [
     "scope", "stratum", "stratum_kind", "population", "variant", "headline", "min_unique_reads", "min_max_overhang",
     "length_limits_policy", "status", "status_reason", "sources", "eligible_features", "assessable", "not_assessable",
-    "supported_assessable", "supported_assessable_fraction", "assessable_fraction", "qualifying_outside_assessable",
-    "supported_by_assessing_source", "identity_basis", "qualifiers",
+    "supported_assessable", "supported_assessable_fraction", "assessable_fraction", "supported_verified_source",
+    "qualifying_non_assessing_only", "qualifying_outside_assessable", "identity_basis", "qualifiers",
 ]
 COUNT_COLUMNS = ["assessable", "not_assessable", "supported_assessable", "supported_assessable_fraction",
-                 "assessable_fraction", "qualifying_outside_assessable", "supported_by_assessing_source"]
+                 "assessable_fraction", "supported_verified_source", "qualifying_non_assessing_only",
+                 "qualifying_outside_assessable"]
 DISTRIBUTION_COLUMNS = ["scope", "stratum", "population", "variable", "value", "count", "denominator"]
 SOURCE_COLUMNS = [
     "source_id", "eligible", "eligibility_reason", "usability", "usability_reason", "assembly_compatibility",
@@ -390,12 +394,18 @@ def _assess_source(src, sread, feat: pd.DataFrame, policy: dict, annotation_sha2
         nc_reason[unknown_motif] = "annotated_motif_unknown"
     info["junction_database_membership"] = membership
 
+    # STAR writes a junction outside its database if unique >= CountUniqueMin OR total >= CountTotalMin:
+    # a junction below the lowest level may be missing only when both minima are above it
     filters = star.get("sj_output_filters") or {}
-    count_min = filters.get("outSJfilterCountUniqueMin")
-    if count_min:
+    unique_min, total_min = filters.get("outSJfilterCountUniqueMin"), filters.get("outSJfilterCountTotalMin")
+    if unique_min or total_min:
+        low = min(policy["unique_read_levels"])
         for motif, index in MOTIF_CLASS_INDEX.items():
-            if index < len(count_min) and count_min[index] > min(policy["unique_read_levels"]):
-                out.qualifiers.append(f"output_filter_exceeds_threshold:{motif}>={count_min[index]}")
+            u = unique_min[index] if unique_min and index < len(unique_min) else None
+            t = total_min[index] if total_min and index < len(total_min) else None
+            if (u is None or u > low) and (t is None or t > low) and (u is not None or t is not None):
+                out.qualifiers.append(f"output_filter_above_threshold:{motif}:unique>={u if u is not None else 'unknown'}"
+                                      f"|total>={t if t is not None else 'unknown'}")
 
     def combine(strict: bool):
         reason = seq_reason.copy()
@@ -439,19 +449,32 @@ def _classes(sa_list: list[SourceAssessment], threshold: int, n: int) -> np.ndar
     return np.asarray(CLASSES, dtype=object)[rank]
 
 
-def _pool_arrays(members, threshold, overhang_min, strict, n):
-    assess = np.zeros(n, bool)
-    qual = np.zeros(n, bool)
-    qual_assessing = np.zeros(n, bool)
+@dataclass
+class Pool:
+    """Per feature over the member sources of a stratum."""
+    assess: np.ndarray  # assessable by at least one member
+    qual: np.ndarray  # a qualifying observation from any member
+    qual_assessing: np.ndarray  # ... from a member that can itself assess the feature (primary support)
+    qual_verified: np.ndarray  # ... from a member with verified assembly identity (informative)
+
+    @property
+    def supported(self) -> np.ndarray:
+        return self.assess & self.qual_assessing
+
+
+def _pool_arrays(members, threshold, overhang_min, strict, n) -> Pool:
+    p = Pool(*(np.zeros(n, bool) for _ in range(4)))
     for sa in members:
         a = sa.strict_assessable if strict else sa.assessable
         q = sa.same_strand & (sa.unique >= threshold)
         if overhang_min is not None:
             q &= sa.overhang >= overhang_min
-        assess |= a
-        qual |= q
-        qual_assessing |= a & q
-    return assess, qual, qual_assessing
+        p.assess |= a
+        p.qual |= q
+        p.qual_assessing |= a & q
+        if sa.info.get("identity_verified"):
+            p.qual_verified |= q
+    return p
 
 
 def _reasons(members, strict, n) -> np.ndarray:
@@ -498,7 +521,7 @@ class Result:
     features: pd.DataFrame
     transcript_summary: pd.DataFrame
     transcripts: pd.DataFrame
-    unannotated: pd.DataFrame
+    observed: pd.DataFrame
     record: dict
 
 
@@ -575,22 +598,24 @@ def assess(reg, reading, relations: pd.DataFrame, gaps: pd.DataFrame, transcript
                         key = (st.name, t, omin, strict)
                         if key not in cache:
                             cache[key] = _pool_arrays(st.members, t, omin, strict, n)
-                        a, q, qa = cache[key]
+                        p = cache[key]
+                        a = p.assess
                         assessable = int((a & mask).sum())
-                        supported = int((a & q & mask).sum())
+                        supported = int((p.supported & mask).sum())
                         row.update(
                             assessable=assessable, not_assessable=total - assessable, supported_assessable=supported,
                             supported_assessable_fraction=round(supported / assessable, 6) if assessable else "",
                             assessable_fraction=round(assessable / total, 6) if total else "",
-                            qualifying_outside_assessable=int((~a & q & mask).sum()),
-                            supported_by_assessing_source=int((qa & mask).sum()),
+                            supported_verified_source=int((a & p.qual_verified & mask).sum()),
+                            qualifying_non_assessing_only=int((a & p.qual & ~p.qual_assessing & mask).sum()),
+                            qualifying_outside_assessable=int((~a & p.qual & mask).sum()),
                         )
                     else:  # explicit missing state: no counts for an unavailable stratum
                         row.update({k: "" for k in COUNT_COLUMNS})
                     summary.append(row)
                 if st.status != "ok" or not total:
                     continue
-                a, q, _ = cache[(st.name, head, None, False)]
+                a = cache[(st.name, head, None, False)].assess
                 if st.name not in reason_cache:
                     reason_cache[st.name] = (_reasons(st.members, False, n), _classes(st.members, head, n))
                 reasons, cls = reason_cache[st.name]
@@ -605,13 +630,13 @@ def assess(reg, reading, relations: pd.DataFrame, gaps: pd.DataFrame, transcript
 
     features_out = _feature_table(feat, assessments, strata, policy)
     tsum, tx = _transcripts(feat, membership, transcripts, strata, scopes, policy, cache)
-    unannotated, udist = _unannotated(gaps, feat, eligible, genes, reading, policy, scopes)
-    dist += udist
+    observed, odist = _observed(feat, eligible, genes, reading, policy, scopes)
+    dist += odist
     sources_table = pd.DataFrame([sa.info for sa in assessments], columns=SOURCE_COLUMNS)
     summary_df = pd.DataFrame(summary, columns=SUMMARY_COLUMNS)
     record = _record(policy, summary_df, strata, assessments)
     return Result(policy, sources_table, summary_df, pd.DataFrame(dist, columns=DISTRIBUTION_COLUMNS), features_out,
-                  tsum, tx, unannotated, record)
+                  tsum, tx, observed, record)
 
 
 def _counts(scope, stratum, pop, variable, values, denominator) -> list[dict]:
@@ -635,22 +660,27 @@ def _feature_table(feat, assessments, strata, policy) -> pd.DataFrame:
         if st.status != "ok":
             out[f"{prefix}_status"] = "not_available"
             continue
-        a, q, _ = _pool_arrays(st.members, head, None, False, n)
-        out[f"{prefix}_status"] = np.where(a, np.where(q, "supported", "no_qualifying_support"),
-                                           np.where(q, "qualifying_outside_assessable", "not_assessable"))
+        p = _pool_arrays(st.members, head, None, False, n)
+        out[f"{prefix}_status"] = np.select(
+            [p.supported, p.assess & p.qual, p.assess, p.qual],
+            ["supported", "qualifying_non_assessing_only", "no_qualifying_support", "qualifying_outside_assessable"],
+            "not_assessable")
     if pool.status == "ok":
         members = pool.members
         out["pooled_all_class"] = _classes(members, head, n)
         reasons = _reasons(members, False, n)
-        a, _, _ = _pool_arrays(members, head, None, False, n)
+        a = _pool_arrays(members, head, None, False, n).assess
         out["pooled_all_not_assessable_reasons"] = np.where(a, "", reasons)
         out["max_unique_reads_same_strand"] = np.max(np.vstack([np.where(sa.same_strand, sa.unique, 0)
                                                                for sa in members]), axis=0)
-        for t in policy["unique_read_levels"]:
-            out[f"qualifies_unique>={t}"] = _pool_arrays(members, t, None, False, n)[1]
-        out[f"qualifies_overhang>={ovh}"] = _pool_arrays(members, head, ovh, False, n)[1]
+        for t in policy["unique_read_levels"]:  # primary: a source that can assess the feature
+            out[f"supported_unique>={t}"] = _pool_arrays(members, t, None, False, n).supported
+        out[f"supported_overhang>={ovh}"] = _pool_arrays(members, head, ovh, False, n).supported
+        for t in policy["unique_read_levels"]:  # any eligible source (observation-level, informative)
+            out[f"qualifies_unique>={t}"] = _pool_arrays(members, t, None, False, n).qual
         quals = {sa.id: sa.same_strand & (sa.unique >= head) for sa in members}
         out["qualifying_sources"] = _join_ids(quals, n)
+        out["qualifying_assessing_sources"] = _join_ids({sa.id: quals[sa.id] & sa.assessable for sa in members}, n)
         for label, attr in (("content_groups", "content_group"), ("material_groups", "material_group"),
                             ("libraries", "library_id"), ("biosamples", "biosample")):
             out[f"n_{label}"] = _distinct(members, quals, attr, n)
@@ -727,9 +757,9 @@ def _transcripts(feat, membership, transcripts, strata, scopes, policy, cache):
             if st.status != "ok":
                 continue
             key = (st.name, head, None, False)
-            a, q, _ = cache.get(key) or _pool_arrays(st.members, head, None, False, n)
-            frame = pd.DataFrame({"transcript_id": mem["transcript_id"].to_numpy(), "a": a[fid], "s": (a & q)[fid],
-                                  "o": (~a & q)[fid]})
+            p = cache.get(key) or _pool_arrays(st.members, head, None, False, n)
+            frame = pd.DataFrame({"transcript_id": mem["transcript_id"].to_numpy(), "a": p.assess[fid],
+                                  "s": p.supported[fid], "o": (~p.assess & p.qual)[fid]})
             agg = frame.groupby("transcript_id")[["a", "s", "o"]].sum()
             n_a = base["transcript_id"].map(agg["a"]).fillna(0).astype("int64").to_numpy()
             n_s = base["transcript_id"].map(agg["s"]).fillna(0).astype("int64").to_numpy()
@@ -768,7 +798,17 @@ def _transcripts(feat, membership, transcripts, strata, scopes, policy, cache):
     return pd.DataFrame(rows, columns=TRANSCRIPT_SUMMARY_COLUMNS), table.reset_index(drop=True)
 
 
-def _unannotated(gaps, feat, eligible, genes, reading, policy, scopes):
+OBSERVED_COLUMNS = ["seqid", "start", "end", "strand", "motif", "coordinate_match", "annotated_strands",
+                    "location_class", "n_content_groups", "n_qualifying_content_groups", "qualifies_headline",
+                    "max_unique_reads", "max_multimapping_reads", "max_overhang", "star_annotated_any", "sources",
+                    "only_flagged_sources"]
+COORDINATE_MATCHES = ("exact_strand_match", "opposite_strand_coordinate_match", "undefined_strand_coordinate_match",
+                      "novel_coordinates")
+
+
+def _observed(feat, eligible, genes, reading, policy, scopes):
+    """Every distinct accepted observation of an eligible source, classed by its coordinate relation to the
+    annotated features (exact strand / opposite strand / undefined strand / novel coordinates)."""
     head = policy["headline_min_unique_reads"]
     frames = []
     for sa in eligible:
@@ -778,23 +818,14 @@ def _unannotated(gaps, feat, eligible, genes, reading, policy, scopes):
                            "multimapping_reads", "max_overhang"]].assign(source_id=sa.id,
                                                                          content_group=sa.info["content_group"],
                                                                          flagged=sa.flagged))
-    columns = ["seqid", "start", "end", "strand", "motif", "class", "n_content_groups", "n_qualifying_content_groups",
-               "qualifies_headline", "max_unique_reads", "max_multimapping_reads", "max_overhang",
-               "star_annotated_any", "sources", "only_flagged_sources"]
     if not frames:
-        return pd.DataFrame(columns=columns), []
+        return pd.DataFrame(columns=OBSERVED_COLUMNS), []
     o = pd.concat(frames, ignore_index=True)
+    if o.empty:
+        return pd.DataFrame(columns=OBSERVED_COLUMNS), []
     o["seqid"] = o["seqid"].astype(str)
     for col in ("start", "end", "unique_reads", "multimapping_reads", "max_overhang", "star_annotated"):
         o[col] = pd.to_numeric(o[col]).astype("int64")
-    coords = gaps[["seqid", "start", "end"]].astype({"seqid": str}).copy()
-    coords["start"] = pd.to_numeric(coords["start"]).astype("int64")
-    coords["end"] = pd.to_numeric(coords["end"]).astype("int64")
-    coords = coords.drop_duplicates()
-    o = o.merge(coords.assign(_annotated=True), on=["seqid", "start", "end"], how="left")
-    o = o[o["_annotated"].isna()].drop(columns="_annotated")
-    if o.empty:
-        return pd.DataFrame(columns=columns), []
     o["qual"] = o["unique_reads"] >= head
     key = ["seqid", "start", "end", "strand"]
     agg = o.groupby(key, sort=True).agg(
@@ -810,20 +841,38 @@ def _unannotated(gaps, feat, eligible, genes, reading, policy, scopes):
     srcs = o.drop_duplicates(key + ["source_id"]).sort_values(key + ["source_id"])
     agg = agg.merge(srcs.groupby(key)["source_id"].agg(";".join).rename("sources").reset_index(), on=key)
     agg["star_annotated_any"] = agg["star_annotated_any"].astype(bool)
-    agg["class"] = _unannotated_class(agg, feat, genes)
-    agg = agg[columns]
+
+    strands = (feat.groupby(["seqid", "start", "end"])["strand"].agg(lambda v: "".join(sorted(set(v))))
+               .rename("annotated_strands").reset_index())
+    agg = agg.merge(strands, on=["seqid", "start", "end"], how="left")
+    agg["annotated_strands"] = agg["annotated_strands"].fillna("")
+    ann = agg["annotated_strands"].to_numpy(object)
+    strand = agg["strand"].to_numpy(object)
+    has = ann != ""
+    exact = has & np.array([st != "." and st in a for st, a in zip(strand, ann)], bool)
+    agg["coordinate_match"] = np.select(
+        [exact, has & (strand == "."), has], ["exact_strand_match", "undefined_strand_coordinate_match",
+                                              "opposite_strand_coordinate_match"], "novel_coordinates")
+    novel = ~has
+    location = np.full(len(agg), "", object)
+    if novel.any():
+        location[novel] = _location_class(agg[novel].reset_index(drop=True), feat, genes)
+    agg["location_class"] = location
+    agg = agg[OBSERVED_COLUMNS]
     dist = []
     for scope, seqs in scopes.items():
         m = np.ones(len(agg), bool) if seqs is None else agg["seqid"].isin(seqs).to_numpy()
-        dist += _counts(scope, "pooled_all", "unannotated_junction", "class", agg.loc[m, "class"].to_numpy(),
-                        int(m.sum()))
         mq = m & agg["qualifies_headline"].to_numpy()
-        dist += _counts(scope, "pooled_all", "unannotated_junction", f"class_unique_reads>={head}",
-                        agg.loc[mq, "class"].to_numpy(), int(mq.sum()))
+        for suffix, sel in (("", m), (f"_unique_reads>={head}", mq)):
+            dist += _counts(scope, "pooled_all", "observed_junction", "coordinate_match" + suffix,
+                            agg.loc[sel, "coordinate_match"].to_numpy(), int(sel.sum()))
+            nov = sel & novel
+            dist += _counts(scope, "pooled_all", "observed_junction", "location_class" + suffix,
+                            agg.loc[nov, "location_class"].to_numpy(), int(nov.sum()))
     return agg, dist
 
 
-def _unannotated_class(j: pd.DataFrame, feat: pd.DataFrame, genes: pd.DataFrame) -> np.ndarray:
+def _location_class(j: pd.DataFrame, feat: pd.DataFrame, genes: pd.DataFrame) -> np.ndarray:
     introns = feat[feat["transcript_intron"]]
     starts = set(zip(introns["seqid"], introns["strand"], introns["start"]))
     ends = set(zip(introns["seqid"], introns["strand"], introns["end"]))
@@ -874,6 +923,8 @@ def _record(policy, summary: pd.DataFrame, strata, assessments) -> dict:
             entry.update(eligible_features=r.eligible_features, assessable=r.assessable,
                          supported_assessable=r.supported_assessable,
                          supported_assessable_fraction=r.supported_assessable_fraction,
+                         supported_verified_source=r.supported_verified_source,
+                         qualifying_non_assessing_only=r.qualifying_non_assessing_only,
                          qualifying_outside_assessable=r.qualifying_outside_assessable)
         else:
             entry["reason"] = r.status_reason
@@ -888,7 +939,9 @@ def _record(policy, summary: pd.DataFrame, strata, assessments) -> dict:
         "strata": {st.name: {"status": st.status, "reason": st.status_reason, "sources": [m.id for m in st.members]}
                    for st in strata if st.kind == "pool"},
         "headline": headline,
-        "note": "agreement with STAR junction observations; no qualifying support is never evidence that a feature is wrong",
+        "note": ("agreement with qualifying observations in the supplied filtered STAR output; primary support comes "
+                 "from a source that can assess the feature; no qualifying support is never evidence that a feature "
+                 "is wrong"),
     }
 
 
@@ -900,8 +953,8 @@ def write(result: Result, directory: Path) -> dict[str, str]:
         {"spec_id": spec()["spec_id"], "definition_version": spec()["definition_version"],
          "policy_id": spec()["policy_id"], "policy": result.policy, "policy_sha256": policy_sha256(result.policy),
          "definitions": {k: spec()[k] for k in ("matching", "populations", "observation_classes", "assessability",
-                                                 "strata", "counting", "transcript_classes", "unannotated_junctions",
-                                                 "interpretation")}},
+                                                 "strata", "counting", "transcript_classes", "observed_junctions",
+                                                 "decisions", "interpretation")}},
         indent=1, sort_keys=True, ensure_ascii=False) + "\n")
     contract.write_tsv(out / "sources.tsv", result.sources, SOURCE_COLUMNS)
     contract.write_tsv(out / "summary.tsv", result.summary, SUMMARY_COLUMNS)
@@ -909,7 +962,7 @@ def write(result: Result, directory: Path) -> dict[str, str]:
     contract.write_tsv(out / "features.tsv.gz", result.features)
     contract.write_tsv(out / "transcript_summary.tsv", result.transcript_summary, TRANSCRIPT_SUMMARY_COLUMNS)
     contract.write_tsv(out / "transcripts.tsv.gz", result.transcripts)
-    contract.write_tsv(out / "unannotated_junctions.tsv.gz", result.unannotated)
+    contract.write_tsv(out / "observed_junctions.tsv.gz", result.observed, OBSERVED_COLUMNS)
     return dict(FILE_SCHEMAS)
 
 

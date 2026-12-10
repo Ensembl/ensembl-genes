@@ -209,8 +209,9 @@ def test_exact_coordinates_strand_classes_and_threshold_boundaries(bundle):
     assert a[F7] == ("qualifying", 8, "outside_declared_intron_length")
     f = feats
     assert f[F2]["qualifies_unique>=1"] == "true" and f[F2]["qualifies_unique>=2"] == "false"
-    assert f[F1]["qualifies_unique>=5"] == "true"  # pooled: E has 9 unique reads (A has 2)
-    assert f[F6]["qualifies_unique>=5"] == "true"
+    assert f[F1]["qualifies_unique>=5"] == "true"  # any eligible source: E has 9 unique reads (A has 2)
+    assert f[F1]["supported_unique>=5"] == "false"  # primary: E (coordinates only) cannot assess F1
+    assert f[F6]["qualifies_unique>=5"] == "true" and f[F6]["supported_unique>=5"] == "true"
 
 
 def test_per_source_counts_by_variant(bundle):
@@ -317,15 +318,28 @@ def test_assessability_does_not_depend_on_observation(bundle):
     assert int(d["assessable"]) == 0 and int(d["qualifying_outside_assessable"]) == 2
 
 
-def test_pooled_support_by_non_assessing_source_is_reported(bundle):
+def test_primary_pooled_support_needs_a_source_that_can_assess_the_feature(bundle):
     feats = _features(bundle)
-    assert feats[F4]["pooled_all_status"] == "supported" and feats[F4]["qualifying_sources"] == "D"
+    # F4: assessable through A (opposite-strand observation there); qualifies only in D, which is assembly-verified
+    # but cannot assess (provenance-unverified scope): informative, not primary support
+    assert feats[F4]["pooled_all_status"] == "qualifying_non_assessing_only"
+    assert feats[F4]["qualifying_sources"] == "D" and pd.isna(feats[F4]["qualifying_assessing_sources"])
     assert feats[F4]["excluding_flagged_status"] == "no_qualifying_support"
+    # F7: A qualifies but cannot assess (too long for A), B can and qualifies: supported, by B
+    assert feats[F7]["pooled_all_status"] == "supported" and feats[F7]["qualifying_assessing_sources"] == "B"
     r = _summary(bundle, "pooled_all")
-    # assessable: all 7 (F3 and F7 via B); supported F1 F3 F4 F5 F6 F7; F4 only via the non-assessing D
-    assert (int(r["assessable"]), int(r["supported_assessable"]), int(r["supported_by_assessing_source"])) == (7, 6, 5)
+    # assessable all 7; primary F1 F3 F5 F6 F7; verified-source F1 F3 F4 F5 F6 F7 (E is coordinates only)
+    assert (int(r["assessable"]), int(r["supported_assessable"]), int(r["supported_verified_source"]),
+            int(r["qualifying_non_assessing_only"]), int(r["qualifying_outside_assessable"])) == (7, 5, 6, 1, 0)
+    assert r["supported_assessable_fraction"] == str(round(5 / 7, 6))
+    ind = _summary(bundle, "pooled_independent")  # A C D E: A assesses F1 F2 F4 F5 F6
+    assert (int(ind["assessable"]), int(ind["supported_assessable"]), int(ind["supported_verified_source"]),
+            int(ind["qualifying_non_assessing_only"]), int(ind["qualifying_outside_assessable"])) == (5, 2, 3, 1, 1)
     x = _summary(bundle, "pooled_all_excluding_flagged")
-    assert int(x["supported_assessable"]) == 5 and x["status_reason"] == "excluded: D"
+    assert int(x["supported_assessable"]) == 5 and int(x["supported_verified_source"]) == 5
+    assert x["status_reason"] == "excluded: D"
+    a = _summary(bundle, "A")  # a single source can only support what it assesses
+    assert int(a["supported_assessable"]) == 2 and int(a["qualifying_non_assessing_only"]) == 0
 
 
 def test_duplicates_and_shared_libraries_do_not_increase_counts(bundle):
@@ -355,7 +369,7 @@ def test_transcript_classes(bundle):
     cls = {(r.transcript_id, r.chain): (r.pooled_all_class, r.pooled_independent_class) for r in tx.itertuples()}
     assert cls[("t1", "transcript_introns")] == ("partially_supported", "incompletely_assessable")
     assert cls[("t2", "transcript_introns")][0] == "fully_supported"
-    assert cls[("t3", "transcript_introns")][0] == "fully_supported"
+    assert cls[("t3", "transcript_introns")][0] == "no_qualifying_support"  # F4 only via the non-assessing D
     assert cls[("t4", "transcript_introns")] == ("not_applicable", "not_applicable")  # single exon
     assert cls[("t5", "transcript_introns")] == ("fully_supported", "partially_supported")
     assert cls[("t6", "transcript_introns")] == ("fully_supported", "incompletely_assessable")
@@ -364,17 +378,57 @@ def test_transcript_classes(bundle):
     s = _table(bundle, "transcript_summary.tsv")
     row = s[(s["scope"] == "all") & (s["stratum"] == "pooled_all") & (s["chain"] == "transcript_introns")
             & (s["class"] == "fully_supported")].iloc[0]
-    assert (row["transcripts"], row["denominator"]) == ("4", "5")  # t2 t3 t5 t6 of t1 t2 t3 t5 t6 (multi-exon)
+    assert (row["transcripts"], row["denominator"]) == ("3", "5")  # t2 t5 t6 of t1 t2 t3 t5 t6 (multi-exon)
 
 
-def test_unannotated_junctions(bundle):
-    u = _table(bundle, "unannotated_junctions.tsv.gz")
+def test_observed_junctions_by_coordinate_match(bundle):
+    u = _table(bundle, "observed_junctions.tsv.gz")
     got = {(r["seqid"], int(r["start"]), int(r["end"]), r["strand"]): r for _, r in u.iterrows()}
-    assert set(got) == {("chrA", 201, 350, "+"), ("chrA", 1121, 1180, "-"), ("chrA", 4001, 4100, "+")}
-    assert got[("chrA", 201, 350, "+")]["class"] == "shares_splice_site"
-    assert got[("chrA", 1121, 1180, "-")]["class"] == "within_annotated_gene"
-    assert got[("chrA", 4001, 4100, "+")]["class"] == "outside_annotated_genes"
+    match = {k: r["coordinate_match"] for k, r in got.items()}
+    assert {k for k, v in match.items() if v == "exact_strand_match"} == {F1, F2, F3, F4, F5, F6, F7, F8}
+    assert match[("chrA", 601, 700, ".")] == "undefined_strand_coordinate_match"  # A at F3, strand 0
+    assert match[("chrA", 1101, 1200, "+")] == "opposite_strand_coordinate_match"  # A at F4 (a - feature)
+    assert got[("chrA", 1101, 1200, "+")]["annotated_strands"] == "-"
+    novel = {k for k, v in match.items() if v == "novel_coordinates"}
+    assert novel == {("chrA", 201, 350, "+"), ("chrA", 1121, 1180, "-"), ("chrA", 4001, 4100, "+")}
+    assert got[("chrA", 201, 350, "+")]["location_class"] == "shares_splice_site"
+    assert got[("chrA", 1121, 1180, "-")]["location_class"] == "within_annotated_gene"
+    assert got[("chrA", 4001, 4100, "+")]["location_class"] == "outside_annotated_genes"
+    assert all(got[k]["location_class"] == "" or pd.isna(got[k]["location_class"]) for k in got if k not in novel)
     assert got[("chrA", 201, 350, "+")]["n_content_groups"] == "1"  # A and its copy C
+    d = _table(bundle, "distributions.tsv")
+    cm = d[(d["scope"] == "all") & (d["variable"] == "coordinate_match")].set_index("value")
+    assert cm["count"].to_dict() == {"exact_strand_match": "8", "novel_coordinates": "3",
+                                     "opposite_strand_coordinate_match": "1", "undefined_strand_coordinate_match": "1"}
+    assert set(cm["denominator"]) == {"13"}
+    # opposite / undefined strand observations never make a feature supported or contradicted
+    feats = _features(bundle)
+    assert _per_source(feats[F4])["A"][0] == "opposite_strand" and feats[F4]["pooled_all_status"] != "supported"
+
+
+@pytest.mark.parametrize("filters, qualifier", [
+    ({"outSJfilterCountUniqueMin": [3, 1, 1, 1]}, "output_filter_above_threshold:non_canonical:unique>=3|total>=unknown"),
+    ({"outSJfilterCountUniqueMin": [3, 1, 1, 1], "outSJfilterCountTotalMin": [3, 1, 1, 1]},
+     "output_filter_above_threshold:non_canonical:unique>=3|total>=3"),
+    ({"outSJfilterCountUniqueMin": [3, 1, 1, 1], "outSJfilterCountTotalMin": [1, 1, 1, 1]}, None),  # alternatives
+    ({"outSJfilterCountUniqueMin": [1, 1, 1, 1], "outSJfilterCountTotalMin": [3, 3, 3, 3]}, None),
+], ids=["unique_only", "both_above", "total_permits", "unique_permits"])
+def test_output_filters_are_alternatives(inputs, tmp_path, filters, qualifier):
+    _write(tmp_path / "A.tab", (inputs["dir"] / "A.tab").read_bytes())
+    src = {"id": "A", "type": "splice_junctions", "format": "star_sj", "path": "A.tab",
+           "detection_limits": {"min_intron_bp": 21, "max_intron_bp": 1000,
+                                "star": {"noncanonical_filter": "None", "sj_output_filters": filters}},
+           "assembly": {"fasta": {"name": "g.fa", "sha256": hashlib.sha256(inputs["fasta"].read_bytes()).hexdigest()}},
+           "provenance": {"status": "recorded"}}
+    m = _write(tmp_path / "m.json", json.dumps({"evidence_manifest": "1.0", "sources": [src]}))
+    out = tmp_path / "out"
+    runner.run(runner.Options(genome=str(inputs["fasta"]), annotation=str(inputs["gff"]), outdir=str(out),
+                              evidence_manifests=[str(m)]))
+    q = _table(out, "sources.tsv").set_index("source_id").loc["A", "qualifiers"]
+    q = [] if pd.isna(q) or q == "" else q.split(";")
+    assert [x for x in q if x.startswith("output_filter")] == ([qualifier] if qualifier else [])
+    head = _summary(out, "A")
+    assert int(head["assessable"]) == 6  # recorded only: assessability unchanged (F7 > 1,000 bp)
 
 
 def test_no_eligible_source_and_no_star_source(inputs, tmp_path):
@@ -405,7 +459,7 @@ def test_policy_is_configurable_and_recorded(inputs):
     out = _run(inputs, "b_policy", headline_min_unique_reads=1, unique_read_levels=[3])
     m = json.loads((out / "manifest.json").read_text())["evidence"]["junction_support"]
     assert m["policy"]["headline_min_unique_reads"] == 1 and m["policy"]["unique_read_levels"] == [1, 3]
-    assert m["definition_version"] == "2026-12.j1" and m["policy_id"] == "star_junction_support/1"
+    assert m["definition_version"] == "2026-12.j2" and m["policy_id"] == "star_junction_support/1"
     assert m["implementation"]["component"] == "ev_junction_support"
     assert _features(out)[F2]["pooled_all_status"] == "supported"
     with pytest.raises(ValueError):

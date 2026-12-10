@@ -1,20 +1,35 @@
 {
  "spec_id": "annotation_qc.evidence.junction_support",
- "definition_version": "2026-12.j1",
+ "definition_version": "2026-12.j2",
  "policy_id": "star_junction_support/1",
- "scope": "Agreement between annotated junction features and accepted STAR SJ.out.tab observations (evidence_observations_star_sj/1.0). Descriptive evidence agreement only: no confidence class, no score, and absence of qualifying support is never evidence that a feature is wrong.",
+ "scope": "Agreement between annotated junction features and accepted STAR SJ.out.tab observations (evidence_observations_star_sj/1.0). Support means a qualifying observation in the supplied, already filtered STAR output: what STAR did not write cannot be observed. Descriptive evidence agreement only: no confidence class, no score, and absence of qualifying support is never evidence that a feature is wrong.",
  "policy": {
   "headline_min_unique_reads": 2,
-  "unique_read_levels": [1, 2, 5],
+  "unique_read_levels": [
+   1,
+   2,
+   5
+  ],
   "overhang_sensitivity_min_bp": 12,
-  "eligible_usability": ["usable", "usable_with_limitations"],
-  "verified_assembly_compatibility": ["fasta_identity_verified", "sequence_identity_verified"],
-  "scope_blocking_limitations": ["provenance_unverified"],
-  "sensitivity_excluded_limitations": ["low_content", "provenance_unverified"],
+  "eligible_usability": [
+   "usable",
+   "usable_with_limitations"
+  ],
+  "verified_assembly_compatibility": [
+   "fasta_identity_verified",
+   "sequence_identity_verified"
+  ],
+  "scope_blocking_limitations": [
+   "provenance_unverified"
+  ],
+  "sensitivity_excluded_limitations": [
+   "low_content",
+   "provenance_unverified"
+  ],
   "undeclared_length_limits": "assessable_qualified"
  },
  "policy_options": {
-  "headline_min_unique_reads": "integer >= 1: unique reads (column 7, in the unit of the source) that one observation of one source must reach; never summed across sources",
+  "headline_min_unique_reads": "integer >= 1: unique reads (column 7, in the unit of the source) that one observation of one source must reach in the supplied filtered STAR output; never summed across sources or records",
   "unique_read_levels": "integers >= 1, reported as threshold sensitivity (the headline is added if missing)",
   "overhang_sensitivity_min_bp": "integer >= 0: sensitivity requiring max_overhang (column 9) of the same qualifying observation to reach this value; the headline has no overhang minimum",
   "sensitivity_excluded_limitations": "limitation codes (declared or derived) whose sources are left out of the pooled_all_excluding_flagged stratum",
@@ -58,24 +73,29 @@
    "noncanonical_filter_unknown": "non-canonical feature, non-canonical filtering of the run not declared",
    "annotated_motif_unknown": "the feature's motif is unknown (ambiguous bases) and the run filters (or may filter) non-canonical junctions"
   },
-  "canonical_motifs": ["GT-AG", "GC-AG", "AT-AC"],
+  "canonical_motifs": [
+   "GT-AG",
+   "GC-AG",
+   "AT-AC"
+  ],
   "qualifiers": {
    "length_limits_not_declared": "assessable although min or max intron length is not declared (policy assessable_qualified)",
-   "output_filter_exceeds_threshold": "declared STAR --outSJfilterCountUniqueMin above the threshold for a motif class: junctions outside the alignment-time database with fewer unique reads are not written"
+   "output_filter_above_threshold": "declared STAR junction-output filters for a motif class could remove a junction with fewer unique reads than the lowest reported level. STAR writes a junction outside the alignment-time database when it passes --outSJfilterCountUniqueMin OR --outSJfilterCountTotalMin (the two are alternatives: total = unique + multimapping), and (separately) --outSJfilterOverhangMin and --outSJfilterDistToOtherSJmin; the qualifier is set when both count minima (an undeclared one counted as unknown) exceed the lowest level, and is written as output_filter_above_threshold:<motif>:unique>=U|total>=T. Junctions in the alignment-time database bypass these filters. Recorded only: it does not change assessability"
   }
  },
  "strata": {
   "source": "one row set per STAR source (all sources are reported; ineligible ones with their reason)",
-  "pooled_all": "union of qualifying observations of eligible sources: a feature qualifies if one observation of one source meets the threshold (reads never summed); assessable if at least one eligible source can assess it",
-  "pooled_independent": "as pooled_all, restricted to sources whose generation_independence relative to the assessed annotation is independent; not_available when there is none",
+  "pooled_all": "eligible sources: a feature is assessable if at least one eligible source can assess it, and supported if one observation of a source that can itself assess the feature meets the threshold (reads never summed)",
+  "pooled_independent": "as pooled_all, restricted to sources whose generation_independence relative to the assessed annotation is independent (probable, circular and unknown relations are excluded); not_available when there is none",
   "pooled_all_excluding_flagged": "as pooled_all without sources carrying a sensitivity_excluded_limitations code (source-exclusion sensitivity)"
  },
  "counting": {
   "eligible_features": "distinct features of the population in the scope",
-  "assessable": "features assessable in the stratum",
-  "supported_assessable": "assessable features with a qualifying observation (numerator; denominator assessable)",
-  "qualifying_outside_assessable": "features with a qualifying observation that are not assessable in the stratum: reported, never added to the fraction",
-  "supported_by_assessing_source": "pooled strata: supported_assessable features whose qualifying observation comes from a source that can itself assess the feature",
+  "assessable": "features assessable in the stratum (by at least one member source)",
+  "supported_assessable": "PRIMARY: assessable features with a qualifying observation from a member source that can itself assess the feature (numerator; denominator assessable)",
+  "supported_verified_source": "INFORMATIVE: assessable features with a qualifying observation from any member source that is usable and assembly-verified, whether or not that source can assess the feature (e.g. its search scope is not established); never the headline",
+  "qualifying_non_assessing_only": "assessable features whose qualifying observations all come from member sources that cannot assess them (supported_verified_source and coordinate-only sources included); not in the primary numerator",
+  "qualifying_outside_assessable": "features with a qualifying observation from any member source that are not assessable in the stratum: reported, never added to a fraction",
   "identity": "per pooled feature: distinct content groups (identical files and identical normalised content count once), material groups, library_id and biosample where declared (runs of one biosample are not merged into a library)"
  },
  "transcript_classes": {
@@ -86,24 +106,47 @@
   "classes": {
    "not_applicable": "no feature in the chain (single-exon / single-segment)",
    "incompletely_assessable": "at least one feature of the chain is not assessable: never fully supported",
-   "fully_supported": "every feature assessable and supported",
+   "fully_supported": "every feature assessable and supported (primary: by a source that can assess it)",
    "partially_supported": "every feature assessable; some, not all, supported",
    "no_qualifying_support": "every feature assessable; none supported"
   }
  },
- "unannotated_junctions": {
-  "definition": "distinct accepted observations (seqid, start, end, strand) of eligible sources whose coordinates are not an annotated intron or CDS gap on either strand: candidates for investigation, not missing gene-model features",
-  "classes": {
-   "shares_splice_site": "same sequence and strand (or strand '.') as an annotated intron sharing the first or last intron base",
+ "interpretation": [
+  "Support is agreement with qualifying observations in the supplied filtered STAR output; it does not establish that a feature is biologically correct.",
+  "No qualifying support is never evidence that a feature is incorrect: expression, depth, tissue, strain and detection limits all limit observation.",
+  "Results from sources without verified assembly identity are never in the assessable population; their positives are reported as outside it.",
+  "Read counts keep the unit of the source (e.g. mate-level counts when mates were aligned as single-end reads) and are never summed across sources."
+ ],
+ "observed_junctions": {
+  "definition": "every distinct accepted observation (seqid, start, end, strand) of an eligible source, related by coordinates to the annotated junction features (all four populations). Observations at no annotated coordinates are candidates for investigation, not missing gene-model features",
+  "coordinate_match": {
+   "exact_strand_match": "an annotated feature has the same coordinates and strand (these are the features' observations; see features.tsv.gz)",
+   "opposite_strand_coordinate_match": "defined strand; annotated features at the same coordinates are only on the other strand: recorded, never a contradiction and never an exact annotated match",
+   "undefined_strand_coordinate_match": "strand '.' (STAR strand 0); an annotated feature has the same coordinates: coordinate-only evidence, never an exact annotated match",
+   "novel_coordinates": "no annotated feature at these coordinates on either strand"
+  },
+  "location_class": {
+   "applies_to": "novel_coordinates only (empty otherwise)",
+   "shares_splice_site": "same sequence and strand (or strand '.') as an annotated transcript intron sharing the first or last intron base (transcript introns only: CDS-gap boundaries are not assumed to be splice sites)",
    "within_annotated_gene": "inside an annotated gene on the same strand, no shared splice site",
    "within_gene_other_strand": "inside an annotated gene only on the other strand",
    "outside_annotated_genes": "not inside any annotated gene"
   }
  },
- "interpretation": [
-  "Support is agreement with junction observations; it does not establish that a feature is biologically correct.",
-  "No qualifying support is never evidence that a feature is incorrect: expression, depth, tissue, strain and detection limits all limit observation.",
-  "Results from sources without verified assembly identity are never in the assessable population; their positives are reported as outside it.",
-  "Read counts keep the unit of the source (e.g. mate-level counts when mates were aligned as single-end reads) and are never summed across sources."
- ]
+ "decisions": {
+  "record": "M2.1c (2026-12-10): decisions on the open M2.1b definitions",
+  "two_pass_noncanonical": "retained: under RemoveNoncanonicalUnannotated with unknown junction-database membership (e.g. two-pass pass-1 junctions) a non-canonical feature is not assessable; pass-1 membership is not reconstructed from the final STAR output (column 6)",
+  "headline": "retained: >= 2 unique reads in one observation of one source, described as a qualifying observation in the supplied filtered STAR output",
+  "output_filters": "clarified: STAR's unique-read and total-read output filters operate as alternatives; recorded as a qualifier, not as assessability",
+  "undeclared_length_limits": "retained: assessable with the qualifier length_limits_not_declared; strict_length reported as the alternative",
+  "unverified_scope": "retained: provenance-unverified search scope and coordinate-only assembly compatibility never establish assessability",
+  "read_units": "retained: original read-count units of the source",
+  "independence": "retained: probable, circular and unknown relations are excluded from independent evidence summaries",
+  "strands": "retained: opposite-strand and undefined-strand observations are recorded separately, never as contradictions or exact matches",
+  "splice_site_classes": "retained: splice-site classification of observed junctions uses annotated transcript introns",
+  "transcript_classes": "retained: any non-assessable junction makes a model incompletely_assessable",
+  "pooled_support": "changed (j2): the primary pooled support counts qualifying observations from sources that can assess the feature; support from any usable assembly-verified source is a separate informative count",
+  "observed_junctions": "changed (j2): observed junctions are classed by coordinate match (exact strand, opposite strand, undefined strand, novel coordinates)",
+  "coding_span_stop_codon": "deferred: the coding span with or without stop codons (UTR intron membership) is an intrinsic M1 definition, left unchanged and deferred to a future intrinsic assessment task with the CDS/UTR overlap diagnostics"
+ }
 }
