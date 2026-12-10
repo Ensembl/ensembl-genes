@@ -209,7 +209,8 @@ def test_tooltip_separates_structural_class_from_exact_cds():
 
 
 def test_documentation_separates_structural_class_from_exact_cds():
-    package = Path(aqc.__file__).parent
+    # documentation is read from the checkout (READMEs are not package data of an installed wheel)
+    package = Path(__file__).resolve().parents[2] / "src/python/ensembl/genes/annotation_qc"
     notes = json.loads(DICTIONARY.read_text())["notes"]
     _says_exact_match_is_not_identical_coordinates(next(n for n in notes if n.startswith(CDS_LABEL)))
     assert "structural class" in (package / "README.md").read_text()
