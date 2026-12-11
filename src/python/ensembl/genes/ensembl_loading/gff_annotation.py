@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import unquote
@@ -550,16 +551,11 @@ def resolve_translation_exceptions(annotation: ParsedAnnotation) -> None:
                     transcript.translation_attributes.append(attribute)
 
 
-
-from functools import lru_cache
-from pathlib import Path
-
-
 @lru_cache(maxsize=8)
 def _orphan_refseq_pseudogene_mrnas(gff_path: str) -> frozenset[str]:
     """Find parentless RefSeq mRNAs whose CDS segments are all pseudo=true."""
     orphan_mrnas = set()
-    cds_flags = {}
+    cds_flags: dict[str, list[bool]] = {}
 
     with Path(gff_path).open(encoding="utf-8") as handle:
         for line in handle:
@@ -575,9 +571,7 @@ def _orphan_refseq_pseudogene_mrnas(gff_path: str) -> frozenset[str]:
                 continue
 
             attributes = dict(
-                part.split("=", 1)
-                for part in fields[8].split(";")
-                if "=" in part
+                part.split("=", 1) for part in fields[8].split(";") if "=" in part
             )
 
             if feature_type == "mRNA":
@@ -711,9 +705,7 @@ def parse_converted_gff3(
                     in _orphan_refseq_pseudogene_mrnas(str(gff_path))
                 )
 
-                if (
-                    feature_type == "tRNA" and not parent_value
-                ) or orphan_pseudogene:
+                if (feature_type == "tRNA" and not parent_value) or orphan_pseudogene:
                     # Reconciliation creates the missing GeneRecord.
                     gene_id = f"synthetic_gene_{transcript_id}"
                 else:

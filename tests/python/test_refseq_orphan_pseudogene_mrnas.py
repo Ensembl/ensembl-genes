@@ -87,7 +87,9 @@ class OrphanRefseqPseudogeneMrnaTests(unittest.TestCase):
 
     def test_parentless_functional_mrna_is_not_selected(self) -> None:
         self.assertEqual(
-            self.detected(transcript_with_cds("rna-functional", 1, pseudo_segments=(False,))),
+            self.detected(
+                transcript_with_cds("rna-functional", 1, pseudo_segments=(False,))
+            ),
             set(),
         )
 
@@ -117,4 +119,3 @@ class OrphanRefseqPseudogeneMrnaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
