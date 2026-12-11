@@ -208,6 +208,9 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
   my $stats_keys = {
    'total-length' => '',
    'contig-N50' => '',
+   'scaffold-N50' => '',
+   'scaffold-count' => '',
+   'unspanned-gaps' => '',
    'total-gap-length' => '',
    'top-level-count' => '',
    'component-count' => '',
@@ -244,6 +247,8 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
     $stats_keys->{$key} = $val;
   }
   close IN;
+
+    infer_missing_contig_n50($stats_keys);
 
   my $coding_genes = [];
   my $non_coding_genes = [];
@@ -419,6 +424,27 @@ my $assembly_result = print_result(@final_assembly_stats);;
 
 exit;
 
+
+# Only equate contig and scaffold N50 when the assembly report demonstrates
+# one sequence component per scaffold and no reported gaps.
+sub infer_missing_contig_n50 {
+  my ($stats) = @_;
+  return 0 if defined($stats->{'contig-N50'}) && $stats->{'contig-N50'} ne '';
+
+  for my $key ('scaffold-N50', 'scaffold-count', 'component-count',
+               'total-gap-length', 'spanned-gaps', 'unspanned-gaps') {
+    return 0 unless defined($stats->{$key}) && $stats->{$key} =~ /^\d+$/;
+  }
+
+  return 0 unless $stats->{'scaffold-count'} > 0;
+  return 0 unless $stats->{'scaffold-count'} == $stats->{'component-count'};
+  return 0 unless $stats->{'total-gap-length'} == 0;
+  return 0 unless $stats->{'spanned-gaps'} == 0;
+  return 0 unless $stats->{'unspanned-gaps'} == 0;
+
+  $stats->{'contig-N50'} = $stats->{'scaffold-N50'};
+  return 1;
+}
 
 sub print_result {
   my (@results) = @_;

@@ -710,10 +710,10 @@ def test_refseq_discovery_and_conversion_helpers(tmp_path: Path) -> None:
             "Scientific name",
             "GCF_037462849.1",
             source_config=get_source_config("refseq"),
+            genebuild_yyyymm="202612",
         )
-        == "scientific_name_gcf037462849v1_core_114_1"
+        == "scientific_name_gcf037462849v1_core_114_202612"
     )
-
     report = write_lines(
         tmp_path / "assembly_report.txt",
         [

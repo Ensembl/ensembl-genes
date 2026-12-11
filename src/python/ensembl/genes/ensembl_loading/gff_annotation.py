@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import unquote
@@ -550,6 +551,46 @@ def resolve_translation_exceptions(annotation: ParsedAnnotation) -> None:
                     transcript.translation_attributes.append(attribute)
 
 
+@lru_cache(maxsize=8)
+def _orphan_refseq_pseudogene_mrnas(gff_path: str) -> frozenset[str]:
+    """Find parentless RefSeq mRNAs whose CDS segments are all pseudo=true."""
+    orphan_mrnas = set()
+    cds_flags: dict[str, list[bool]] = {}
+
+    with Path(gff_path).open(encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("#"):
+                continue
+
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) != 9:
+                continue
+
+            feature_type = fields[2]
+            if feature_type not in {"mRNA", "CDS"}:
+                continue
+
+            attributes = dict(
+                part.split("=", 1) for part in fields[8].split(";") if "=" in part
+            )
+
+            if feature_type == "mRNA":
+                if not attributes.get("Parent") and attributes.get("ID"):
+                    orphan_mrnas.add(attributes["ID"])
+
+            elif feature_type == "CDS":
+                is_pseudo = attributes.get("pseudo", "").lower() == "true"
+                for parent in attributes.get("Parent", "").split(","):
+                    if parent:
+                        cds_flags.setdefault(parent, []).append(is_pseudo)
+
+    return frozenset(
+        mrna_id
+        for mrna_id in orphan_mrnas
+        if cds_flags.get(mrna_id) and all(cds_flags[mrna_id])
+    )
+
+
 def parse_converted_gff3(
     converted_gff_path: str | Path,
     logger: logging.Logger | None = None,
@@ -653,23 +694,39 @@ def parse_converted_gff3(
                     ),
                     source_config,
                 )
-                gene_parents = parent_ids(
-                    required_attribute(
-                        attributes,
-                        source_config.parent_gene_attribute,
-                        feature_type,
-                        line_number,
-                        gff_path,
-                    ),
-                    source_config,
+
+                parent_value = attributes.get(source_config.parent_gene_attribute)
+
+                orphan_pseudogene = (
+                    source_config.name == REFSEQ_CONFIG.name
+                    and feature_type == "mRNA"
+                    and not parent_value
+                    and attributes.get(source_config.transcript_id_attribute)
+                    in _orphan_refseq_pseudogene_mrnas(str(gff_path))
                 )
-                if len(gene_parents) != 1:
-                    raise ValueError(
-                        f"{gff_path}:{line_number}: transcript {transcript_id} "
-                        "has multiple gene parents; this core model supports "
-                        "one gene per transcript"
+
+                if (feature_type == "tRNA" and not parent_value) or orphan_pseudogene:
+                    # Reconciliation creates the missing GeneRecord.
+                    gene_id = f"synthetic_gene_{transcript_id}"
+                else:
+                    gene_parents = parent_ids(
+                        required_attribute(
+                            attributes,
+                            source_config.parent_gene_attribute,
+                            feature_type,
+                            line_number,
+                            gff_path,
+                        ),
+                        source_config,
                     )
-                gene_id = gene_parents[0]
+                    if len(gene_parents) != 1:
+                        raise ValueError(
+                            f"{gff_path}:{line_number}: transcript {transcript_id} "
+                            "has multiple gene parents; this core model supports "
+                            "one gene per transcript"
+                        )
+                    gene_id = gene_parents[0]
+
                 stable_id = (
                     first_existing_attribute(
                         attributes,
@@ -701,6 +758,9 @@ def parse_converted_gff3(
                         else None
                     ),
                 )
+                if orphan_pseudogene:
+                    annotation.transcripts[transcript_id].biotype = "pseudogene"
+
                 if source_config.transcript_rows_define_genes:
                     update_gene_from_transcript(
                         annotation,

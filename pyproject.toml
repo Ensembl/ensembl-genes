@@ -60,6 +60,7 @@ cicd = [
 repository = "https://github.com/Ensembl/ensembl-genes"
 
 [project.scripts]
+gff-loader = "ensembl.genes.ensembl_loading.gff_cli:main"
 pre_release_ftp = "ensembl.genes.automation.pre_release_ftp:main"
 main_static_content = "ensembl.genes.content.main_static_content:main"
 start_pipeline_from_registry = "ensembl.genes.info_from_registry.start_pipeline_from_registry:main"
