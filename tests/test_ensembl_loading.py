@@ -973,7 +973,7 @@ def test_initialise_core_tables_loads_assembly_report_meta(
         (1, "species.taxonomy_id", "9606"),
         (1, "assembly.accession", "GCA_000001405.29"),
         (1, "assembly.name", "GCA_000001405.29_GRCh38.p14"),
-        (1, "assembly.date", "2024-04-18"),
+        (1, "assembly.date", "2024-04"),
         (
             1,
             "assembly.provider_url",
@@ -1036,7 +1036,7 @@ def test_initialise_core_tables_loads_refseq_alt_accession(
         (1, "assembly.accession", "GCF_000001635.27"),
         (1, "assembly.alt_accession", "GCA_000001635.9"),
         (1, "assembly.name", "GRCm39"),
-        (1, "assembly.date", "2020-06-24"),
+        (1, "assembly.date", "2020-06"),
         (
             1,
             "assembly.provider_url",
