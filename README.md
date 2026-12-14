@@ -9,11 +9,24 @@ The repository is structured as an installable Python package, enabling code reu
 
 Structural assessment of genome annotations (`annotation-qc assess`), with an optional reference
 comparison and STAR junction evidence, portable HTML reports, and the comparator, benchmark and
-dashboard. Code: `src/python/ensembl/genes/annotation_qc`. Start with
-[`docs/annotation_qc/QUICKSTART.md`](docs/annotation_qc/QUICKSTART.md) (tested installation in a
-fresh environment, commands, runnable example) and
-[`docs/annotation_qc/HANDOVER.md`](docs/annotation_qc/HANDOVER.md). Use a non-editable install in
-its own environment for running assessments; the editable install below is for development.
+dashboard. Code: `src/python/ensembl/genes/annotation_qc`.
+
+| to | start with |
+|---|---|
+| install and run a first assessment | [`docs/annotation_qc/QUICKSTART.md`](docs/annotation_qc/QUICKSTART.md) (tested installation in a fresh environment, runnable synthetic example) |
+| understand the architecture | [`docs/annotation_qc/ARCHITECTURE.md`](docs/annotation_qc/ARCHITECTURE.md) |
+| understand the output contract | [`docs/annotation_qc/assessment_bundle.md`](docs/annotation_qc/assessment_bundle.md) |
+| develop a new assessment component | [`docs/annotation_qc/DEVELOPMENT_GUIDE.md`](docs/annotation_qc/DEVELOPMENT_GUIDE.md) |
+| select a development task | [`docs/annotation_qc/DEVELOPMENT_ROADMAP.md`](docs/annotation_qc/DEVELOPMENT_ROADMAP.md) (recommended first tasks in §4; authoritative backlog in `docs/annotation_qc/catalogues/development_backlog.json`) |
+| find input requirements and metric definitions | [`docs/annotation_qc/INPUT_DATA.md`](docs/annotation_qc/INPUT_DATA.md), [`docs/annotation_qc/catalogues/`](docs/annotation_qc/catalogues/README.md) |
+| contribute (people and coding agents) | [`AGENTS.md`](AGENTS.md) |
+| see repository status and history | [`docs/annotation_qc/HANDOVER.md`](docs/annotation_qc/HANDOVER.md) |
+
+**Running assessments.** Use a non-editable install in its own environment. The editable
+install below is for development.
+
+**Project data are not included.** Everything here runs on the synthetic fixtures. Authorised
+project developers obtain the internal data inventory separately.
 
 ## Installation & Dependency Management
 

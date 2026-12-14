@@ -1,0 +1,2313 @@
+{
+ "schema": "annotation_qc_development_backlog/2",
+ "generated": "2026-12-10; public edition 2026-12-14 (edit this file directly)",
+ "baseline": {
+  "unified": "Ensembl/ensembl-genes feature/unified-annotation-qc @ b41a488 (code); documentation commit follows",
+  "eam": "experimental/utr_refinement @ 63941af",
+  "tests": "527 passed / 6 skipped",
+  "definitions": {
+   "intrinsic": "2026-12.2",
+   "comparator": "2026-10.1",
+   "star_junction_support": "2026-12.j2"
+  },
+  "bundle_schema": "1.1"
+ },
+ "dataset_note": "validation_dataset_ids name public fixtures (ds.synthetic_*) or generic dataset classes (ds.class.*). Project datasets, their locations and data-use restrictions are held in an internal overlay keyed by task id, available to authorised project developers.",
+ "status_values": {
+  "ready": "can start now",
+  "needs_decision": "a listed decision must be taken first (design work can start)",
+  "blocked": "waits for tasks or missing inputs"
+ },
+ "recommended_first_tasks": [
+  {
+   "id": "task.data.release2_access",
+   "why": "internal data access and inventory (project developers)"
+  },
+  {
+   "id": "task.prod.portable_manifests",
+   "why": "portable evidence manifests; prerequisite for reproduction elsewhere"
+  },
+  {
+   "id": "task.prod.linux_hpc_validation",
+   "why": "Linux/HPC installation and validation of the pinned environment"
+  },
+  {
+   "id": "task.evidence.summary_interface",
+   "why": "common evidence summary interface; settle before a second support module"
+  },
+  {
+   "id": "task.tx.longread_reader",
+   "why": "long-read transcript-model reader, then task.tx.longread_support for structural assessment"
+  },
+  {
+   "id": "task.protein.miniprot_design",
+   "why": "miniprot inventory and metric design; generation only if no outputs can be located"
+  },
+  {
+   "id": "task.utr.frozen_export",
+   "why": "frozen UTR assessment export from EAM"
+  },
+  {
+   "id": "task.repeat.inventory",
+   "why": "repeat input inventory and metric design (diagnostic, not error evidence)"
+  },
+  {
+   "id": "task.intrinsic.coding_boundary",
+   "why": "coding-boundary normalisation, then task.intrinsic.cds_utr_overlap"
+  },
+  {
+   "id": "task.report.multi_annotation",
+   "why": "multi-annotation reporting from existing result bundles"
+  }
+ ],
+ "decisions": [
+  {
+   "id": "dec.heldout_policy",
+   "question": "May QC policies (thresholds, populations, headline choices) be tuned on assemblies that the project assigns to validation or test? Some regression datasets may be among them; the per-assembly list is held internally.",
+   "options": [
+    "regression only on validation/test assemblies; tune only on assemblies cleared for policy work (recommended)",
+    "agreed exceptions listed per assembly"
+   ],
+   "owner": "project leads",
+   "status": "open",
+   "blocks": "any task that changes a policy or default threshold",
+   "source": "project data-use rules"
+  },
+  {
+   "id": "dec.protein_db",
+   "question": "Which protein database (and taxonomic exclusions) for DIAMOND hits and miniprot alignments? (O4, MI09)",
+   "options": [
+    "SwissProt subset with the target species and close relatives excluded (recommended)",
+    "existing UniProt eukaryota DIAMOND DB",
+    "genebuild's miniprot protein set"
+   ],
+   "owner": "team",
+   "status": "open",
+   "blocks": "task.protein.diamond; task.protein.miniprot_support",
+   "source": "consolidation OUTSTANDING_DECISIONS.md O4"
+  },
+  {
+   "id": "dec.evidence_summary_schema",
+   "question": "Common machine-readable summary for every evidence support module (file, columns, how not_assessable/not_available are expressed; bundle schema 1.2?)",
+   "options": [
+    "evidence/summary.tsv with one row per (support module, scope, stratum, population, variant) and the junction_support status vocabulary (recommended)",
+    "per-module summary files only"
+   ],
+   "owner": "QC developers",
+   "status": "open",
+   "blocks": "every new support module's report section; combined profiles",
+   "source": "M2_EVIDENCE_INTERFACE.md; junction_support summary.tsv"
+  },
+  {
+   "id": "dec.longread_source_policy",
+   "question": "Which long-read catalog is the assessed source (combined with/without subreads, per technology), and how is independence recorded when the same catalog built the UTR products or the annotation?",
+   "options": [
+    "one source per catalog family with used_to_build relations; headline on combined/without_subreads (proposal)",
+    "per-technology sources only"
+   ],
+   "owner": "QC developers + long-read pipeline owner",
+   "status": "open",
+   "blocks": "task.tx.longread_support",
+   "source": "long-read catalog README"
+  },
+  {
+   "id": "dec.repeat_input_type",
+   "question": "Are repeat tracks registered as evidence (new type) or as assembly-context inputs outside evidence support? Which sources count for the headline (dust/trf/RepeatMasker/Red/ENA) and how are overlapping sources combined?",
+   "options": [
+    "new evidence_spec type 'repeat_annotation' with source-specific rows and no pooled 'repeat' unless explicitly defined (recommended)",
+    "separate --repeats option"
+   ],
+   "owner": "QC developers",
+   "status": "open",
+   "blocks": "task.repeat.reader; task.repeat.overlap",
+   "source": "handover task 3 addendum"
+  },
+  {
+   "id": "dec.coding_boundary_definition",
+   "question": "Convention-independent classification of coding ends (stop inside/outside CDS, missing, partial) and whether it replaces or adds to cds_integrity rows (D6)",
+   "options": [
+    "new module and definition version, existing rows unchanged (recommended)",
+    "amend cds_integrity (identity and definition change)"
+   ],
+   "owner": "QC developers",
+   "status": "open",
+   "blocks": "task.intrinsic.coding_boundary",
+   "source": "consolidation D6; M1 stop-convention work"
+  },
+  {
+   "id": "dec.utr_export_contract",
+   "question": "Frozen, versioned UTR QC export consumed by the unified QC: is the existing UTR product layout (manifest.json format_version 2 + GTFs) the contract, or is a per-transcript decision table added?",
+   "options": [
+    "existing product layout + a per-transcript TSV written by EAM (recommended)",
+    "GTF attributes only"
+   ],
+   "owner": "EAM/UTR owner",
+   "status": "open",
+   "blocks": "task.utr.adapter",
+   "source": "UTR QC integration audit; UTR product manifests"
+  },
+  {
+   "id": "dec.ncrna_metrics",
+   "question": "Which ncRNA evidence metrics (Rfam/covariance-model agreement, miRMachine overlap, reference agreement by biotype) and which sources count as independent?",
+   "options": [
+    "reference agreement by biotype first; Rfam support later"
+   ],
+   "owner": "QC developers + ncRNA annotators",
+   "status": "open",
+   "blocks": "task.ncrna.evidence",
+   "source": "M1 catalogue nc.*"
+  },
+  {
+   "id": "dec.shared_dev_location",
+   "question": "Where on shared project storage do the local-only development inputs go (regression FASTA and STAR files, long-read BED12 and UTR-project inputs, report collection)?",
+   "options": [
+    "a QC development folder in the project's shared area (to be created by the team)"
+   ],
+   "owner": "team",
+   "status": "open",
+   "blocks": "task.data.shared_dev_staging",
+   "source": "internal staging list"
+  },
+  {
+   "id": "dec.release2_snapshot",
+   "question": "Freeze a snapshot of the project annotation release (checksummed list of files used) before Tier 2/3 regression, or read the live release folder?",
+   "options": [
+    "record the checksum manifests used with every run; freeze only if the release is still changing (recommended)"
+   ],
+   "owner": "release owner",
+   "status": "open",
+   "blocks": "task.prod.tier2_regression",
+   "source": "handover task 3 addendum"
+  },
+  {
+   "id": "dec.publication_target",
+   "question": "Push the unified branch to Ensembl/ensembl-genes or to a personal fork first; push EAM to the fork and open a PR to Ensembl/ensembl-annotation-metrics?",
+   "options": [
+    "unified: Ensembl/ensembl-genes feature branch (no PR to main until task.prod.main_integration)",
+    "personal fork"
+   ],
+   "owner": "branch owner",
+   "status": "open",
+   "blocks": "task.prod.main_integration",
+   "source": "FINAL_HANDOVER_SUMMARY.md"
+  },
+  {
+   "id": "dec.v101_column_renames",
+   "question": "Keep the dashboard v1.0.1 TSV column renames (D4)?",
+   "options": [
+    "confirm",
+    "revert before a release"
+   ],
+   "owner": "dashboard owner",
+   "status": "open",
+   "blocks": "task.prod.packaging_release",
+   "source": "consolidation D4"
+  },
+  {
+   "id": "dec.register_comparator_builds",
+   "question": "Register the fungi 3.13 build 2efb9496 and CLI-path builds (D7, O1)?",
+   "options": [
+    "register each build",
+    "lazy CLI imports"
+   ],
+   "owner": "QC developers",
+   "status": "partly closed (2efb9496 registered in M2; CLI-path builds open)",
+   "blocks": "task.prod.identity_verification",
+   "source": "consolidation D7/O1"
+  },
+  {
+   "id": "dec.rat_label",
+   "question": "Species label of one rat assembly of the regression set (O3, MI02); the project release names it Rattus rattus",
+   "options": [
+    "Rattus rattus",
+    "Rattus norvegicus"
+   ],
+   "owner": "team",
+   "status": "open (release metadata favours R. rattus)",
+   "blocks": "labels only",
+   "source": "consolidation O3"
+  },
+  {
+   "id": "dec.fungi_ui",
+   "question": "Merge or redesign the fungi/apicomplexa dashboard views (D5) from branch ccd8bfe",
+   "options": [
+    "review and merge 4 commits",
+    "redesign"
+   ],
+   "owner": "dashboard owner",
+   "status": "open",
+   "blocks": "task.report.dashboard_fungi_integration",
+   "source": "consolidation D5"
+  }
+ ],
+ "missing_inputs": [
+  {
+   "id": "MI01",
+   "item": "plant prediction for a plant assembly",
+   "status": "partly resolved: a plant reference in the regression set and plant assemblies in the project release; no plant predictions",
+   "affects": "task.report.multi_species"
+  },
+  {
+   "id": "MI02",
+   "item": "species label of one rat regression assembly",
+   "status": "open (dec.rat_label)",
+   "affects": "labels"
+  },
+  {
+   "id": "MI03",
+   "item": "which file is the latest Gemini dashboard",
+   "status": "open (labels/provenance only)",
+   "affects": "none"
+  },
+  {
+   "id": "MI04",
+   "item": "CDS prediction audit code (evaluate.py v1.1.0) and outputs",
+   "status": "open",
+   "affects": "task.report.comparator_diagnostics"
+  },
+  {
+   "id": "MI05",
+   "item": "mammalian GTF/FASTA audit generator code",
+   "status": "open",
+   "affects": "task.intrinsic.coding_boundary"
+  },
+  {
+   "id": "MI06",
+   "item": "uncommitted EAM UTR refinement code",
+   "status": "resolved: committed on experimental/utr_refinement (63941af contains src/utr_qc/refinement.py, refined_gtf.py)",
+   "affects": "task.utr.frozen_export"
+  },
+  {
+   "id": "MI07",
+   "item": "strandedness of the short-read regression bigWigs",
+   "status": "open",
+   "affects": "task.tx.bigwig_coverage"
+  },
+  {
+   "id": "MI08",
+   "item": "origin of near-empty ERR10151793/4 SJ files",
+   "status": "open (assessed as low-yield sources; flagged)",
+   "affects": "task.tx.shared_short_read_manifests"
+  },
+  {
+   "id": "MI09",
+   "item": "protein database",
+   "status": "open (dec.protein_db)",
+   "affects": "task.protein.diamond;task.protein.miniprot_support"
+  },
+  {
+   "id": "MI10",
+   "item": "BUSCO/OMArk outputs for development predictions",
+   "status": "partly resolved: BUSCO protein-mode outputs exist for some predictors; none for the report predictions; no OMArk",
+   "affects": "task.protein.busco_omark"
+  },
+  {
+   "id": "MI11",
+   "item": "STAR SJ and stranded bigWigs for a second/third mammal",
+   "status": "partly resolved: shared short-read files for further mammals (assembly and STAR parameters not declared)",
+   "affects": "task.tx.shared_short_read_manifests"
+  },
+  {
+   "id": "MI12",
+   "item": "long-read transcript models beyond the first regression assembly",
+   "status": "resolved for many project release assemblies (StringTie3 catalogs; not on the regression FASTAs)",
+   "affects": "task.tx.longread_reader"
+  },
+  {
+   "id": "MI13",
+   "item": "BAMs listed in the UTR-project evidence manifest",
+   "status": "open (only needed to recompute)",
+   "affects": "none"
+  },
+  {
+   "id": "MI14",
+   "item": "RNA-seq junctions for the fungal regression assembly",
+   "status": "resolved: 4 STAR files (M2.1b); local only, to be staged",
+   "affects": "task.data.shared_dev_staging"
+  },
+  {
+   "id": "MI15",
+   "item": "reference FASTA/annotation for one mammal of the regression set",
+   "status": "resolved in the project release",
+   "affects": "task.prod.six_mammal_regression"
+  },
+  {
+   "id": "MI16",
+   "item": "T. gondii chr VI reference and apicoplast",
+   "status": "open (documented limitation)",
+   "affects": "none"
+  },
+  {
+   "id": "MI17",
+   "item": "data-availability table named by the project release README",
+   "status": "open: file absent at the 2026-12-10 listing",
+   "affects": "task.data.release2_access"
+  },
+  {
+   "id": "MI18",
+   "item": "per-transcript UTR decision records and primary evidence of the UTR batch runs (SQLite, assessment tables)",
+   "status": "open: not in the release; stay in the batch workspace",
+   "affects": "task.utr.frozen_export"
+  },
+  {
+   "id": "MI19",
+   "item": "short-read evidence for any assembly cleared for policy work",
+   "status": "open: shared short-read data cover regression mammals only; check their data-use restrictions before any policy work",
+   "affects": "task.tx.bigwig_coverage;task.tx.shared_short_read_manifests"
+  },
+  {
+   "id": "MI20",
+   "item": "protein evidence (miniprot, DIAMOND) for any development or release assembly",
+   "status": "open: none located; genebuild miniprot outputs not found",
+   "affects": "task.protein.miniprot_reader;task.protein.diamond"
+  },
+  {
+   "id": "MI21",
+   "item": "STAR parameters (detection limits) and assembly of the shared short_read files",
+   "status": "open",
+   "affects": "task.tx.shared_short_read_manifests"
+  },
+  {
+   "id": "MI22",
+   "item": "code repository of the long-read alignment and StringTie3 catalog pipeline",
+   "status": "open: provenance folders on shared storage only",
+   "affects": "task.tx.longread_reader"
+  },
+  {
+   "id": "MI23",
+   "item": "field layout of each repeat BigBed source and its sequence naming",
+   "status": "open: not inspected (binary files not read)",
+   "affects": "task.repeat.inventory"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "task.data.release2_access",
+   "workstream": "data",
+   "title": "Internal data access, inventory refresh and data-use restrictions",
+   "objective": "For project developers: confirm read access to the project's annotation release, refresh the internal data inventory from read-only listings, and record the train/validation/test restrictions before any release data are used.",
+   "priority": "P1",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [
+    "dec.heldout_policy",
+    "dec.release2_snapshot"
+   ],
+   "shared_interface": false,
+   "parallel_note": "independent; first task for anyone using project release data",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.release2_split"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.release_wide"
+   ],
+   "data_notes": "project release data (read-only listing)",
+   "blocking_missing_inputs": [
+    "MI17"
+   ],
+   "code_references": [
+    "docs/annotation_qc/DATA_ACCESS.md"
+   ],
+   "module_ids": [],
+   "proposed_locations": [
+    "PROPOSED: internal data inventory (outside this repository)"
+   ],
+   "outputs": [
+    "refreshed internal data inventory (same columns), kept outside Git"
+   ],
+   "tests": [
+    "validate_catalogues.py passes"
+   ],
+   "acceptance_criteria": [
+    "listing date and the release checksum manifests used are recorded",
+    "split assignments are not copied into Git",
+    "differences from the previous inventory explained"
+   ],
+   "exclusions": [
+    "no downloads, copies or modification of release data"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DATA_ACCESS.md",
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.data.shared_dev_staging",
+   "workstream": "data",
+   "title": "Stage local-only development inputs on shared storage",
+   "objective": "Copy the development inputs that exist only on a developer machine (internal staging list) to the agreed shared project folder and verify every checksum.",
+   "priority": "P1",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.shared_dev_location"
+   ],
+   "shared_interface": false,
+   "parallel_note": "independent",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.reference_regression",
+    "ds.class.short_read_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [
+    "MI14"
+   ],
+   "code_references": [
+    "docs/annotation_qc/DATA_ACCESS.md"
+   ],
+   "module_ids": [],
+   "proposed_locations": [],
+   "outputs": [
+    "updated internal staging list (destination, status, verified checksum)"
+   ],
+   "tests": [
+    "sha256 of every copied file equals the recorded value"
+   ],
+   "acceptance_criteria": [
+    "every regression-report input is reachable from the shared compute environment"
+   ],
+   "exclusions": [
+    "local copies are kept",
+    "no restricted data published"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DATA_ACCESS.md"
+   ]
+  },
+  {
+   "id": "task.prod.portable_manifests",
+   "workstream": "data",
+   "title": "Portable evidence manifests and report-reproduction roots",
+   "objective": "Rewrite the regression datasets' evidence manifests with paths relative to the manifest folder (manifests do not expand environment variables); commit illustrative copies without internal paths as examples.",
+   "priority": "P1",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "independent",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.evidence_manifest"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.short_read_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/manifest.py",
+    "src/python/ensembl/genes/annotation_qc/examples/assess_mini/inputs/evidence.json"
+   ],
+   "module_ids": [
+    "mod.evidence_registration"
+   ],
+   "proposed_locations": [
+    "PROPOSED: docs/annotation_qc/examples/manifests/"
+   ],
+   "outputs": [
+    "manifests with relative paths"
+   ],
+   "tests": [
+    "evidence check on the moved manifests gives identical sources.tsv rows except path"
+   ],
+   "acceptance_criteria": [
+    "the delivered report collection can be rebuilt from any data root"
+   ],
+   "exclusions": [
+    "no change to manifest.py path resolution"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DATA_ACCESS.md",
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.tx.shared_short_read_manifests",
+   "workstream": "transcriptomic",
+   "title": "Register shared short-read evidence with undeclared parameters",
+   "objective": "Recover the STAR parameters and the assembly of the shared short-read junction files, write evidence manifests with detection limits and run the existing STAR junction support.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.prod.portable_manifests"
+   ],
+   "decisions": [
+    "dec.heldout_policy"
+   ],
+   "shared_interface": false,
+   "parallel_note": "independent of code work; uses implemented modules only",
+   "scientific_questions": [
+    "Which files are independent of the annotation being assessed (used_to_build)?",
+    "Which tissues/libraries to pool?"
+   ],
+   "input_ids": [
+    "in.star_sj",
+    "in.sequence_digests"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.short_read_undeclared"
+   ],
+   "data_notes": "shared short-read files outside the annotation release",
+   "blocking_missing_inputs": [
+    "MI11",
+    "MI21",
+    "MI08"
+   ],
+   "code_references": [],
+   "module_ids": [
+    "mod.ev_star_sj",
+    "mod.ev_junction_support"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "evidence manifests; evidence/junction_support/ for each recovered dataset"
+   ],
+   "tests": [
+    "compatibility verdict compatible for every source"
+   ],
+   "acceptance_criteria": [
+    "detection limits declared for every source",
+    "regression only unless dec.heldout_policy allows otherwise"
+   ],
+   "exclusions": [
+    "no re-alignment",
+    "no policy tuning on these results"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.protein.miniprot_design",
+   "workstream": "protein",
+   "title": "Miniprot inventory and metric design",
+   "objective": "Decide which protein-to-genome alignment outputs are used and define CDS, junction, boundary and coherent-alignment support metrics (populations, units, thresholds).",
+   "priority": "P1",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.protein_db",
+    "dec.evidence_summary_schema"
+   ],
+   "shared_interface": true,
+   "parallel_note": "design can start now; implementation waits for dec.evidence_summary_schema",
+   "scientific_questions": [
+    "Which protein set (taxonomic scope, exclusion of the target species)?",
+    "What counts as support of a CDS junction (exact intron, frame)?",
+    "How are partial alignments and paralog hits treated?"
+   ],
+   "input_ids": [
+    "in.miniprot_gff3",
+    "in.protein_database"
+   ],
+   "validation_dataset_ids": [
+    "ds.design_examples",
+    "ds.synthetic_unit"
+   ],
+   "data_notes": "the project release provides genomes and coding annotations only; no protein evidence",
+   "blocking_missing_inputs": [
+    "MI09",
+    "MI20"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/data/evidence_spec.json",
+    "src/python/ensembl/genes/annotation_qc/assessment/data/junction_support.json"
+   ],
+   "module_ids": [
+    "plan.ev_protein_alignment"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "metric rows (proposed) in metric_catalogue.tsv",
+    "policy file draft"
+   ],
+   "tests": [
+    "review against M1 catalogue prot.alignment_coverage"
+   ],
+   "acceptance_criteria": [
+    "every metric has population, unit, numerator, denominator, missing-data behaviour"
+   ],
+   "exclusions": [
+    "no new biological evidence generated without approval",
+    "no change to existing junction_support definitions"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md",
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.protein.miniprot_reader",
+   "workstream": "protein",
+   "title": "Miniprot GFF3 reader and compatibility",
+   "objective": "Implement a reader for miniprot GFF3 (mRNA/CDS/stop_codon records, Identity/Positive/Rank attributes) following the star_sj reader pattern, registered as format miniprot_gff3.",
+   "priority": "P1",
+   "status": "blocked",
+   "depends_on": [
+    "task.protein.miniprot_design"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "parallel with transcriptomic readers",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.miniprot_gff3"
+   ],
+   "validation_dataset_ids": [
+    "ds.design_examples",
+    "ds.synthetic_unit"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [
+    "MI20"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/star_sj.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/reading.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/compatibility.py"
+   ],
+   "module_ids": [
+    "mod.ev_star_sj",
+    "plan.ev_protein_alignment"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/miniprot.py",
+    "PROPOSED: tests/annotation_qc/test_miniprot_reader.py"
+   ],
+   "outputs": [
+    "evidence/observations/miniprot.tsv.gz",
+    "invalid-record table"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "malformed records are counted, not fatal"
+   ],
+   "acceptance_criteria": [
+    "reader registered in evidence_spec.json readers",
+    "new identity component ev_miniprot"
+   ],
+   "exclusions": [
+    "support metrics are a separate task"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.protein.miniprot_support",
+   "workstream": "protein",
+   "title": "Protein-to-genome CDS, junction, boundary and coherent-alignment support",
+   "objective": "Classify annotated CDS junctions, CDS boundaries and whole coding structures by miniprot alignment support.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.protein.miniprot_reader",
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [
+    "dec.protein_db"
+   ],
+   "shared_interface": true,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.miniprot_gff3",
+    "in.genome_fasta",
+    "in.annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [
+    "MI20"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/support/junctions.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/gaps.py"
+   ],
+   "module_ids": [
+    "plan.ev_protein_alignment",
+    "mod.gaps"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/support/protein_alignment.py"
+   ],
+   "outputs": [
+    "evidence/protein_alignment/{summary,features}.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "reuses gap classes from features/gaps.gaps.tsv.gz",
+    "no change to intrinsic metrics"
+   ],
+   "exclusions": [
+    "not error evidence: no alignment does not mean wrong"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.protein.diamond",
+   "workstream": "protein",
+   "title": "DIAMOND homology support with protein-set identity",
+   "objective": "Read DIAMOND hits of the annotation's proteins, record the query protein set and database identity, and report per-transcript homology classes reusing EAM cds_qc logic.",
+   "priority": "P2",
+   "status": "needs_decision",
+   "depends_on": [
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [
+    "dec.protein_db"
+   ],
+   "shared_interface": true,
+   "parallel_note": "reader part can start in parallel",
+   "scientific_questions": [
+    "Which hit classes (full-length, N/C-terminal truncation, no hit) are reported?",
+    "Is the protein FASTA derived inside the QC (gffread) or supplied?"
+   ],
+   "input_ids": [
+    "in.diamond_tsv",
+    "in.protein_fasta",
+    "in.protein_database"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit",
+    "ds.class.multi_predictor"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [
+    "MI09",
+    "MI20"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/parsers/diamond.py",
+    "EAM:src/ensembl_annotation_metrics/metrics/cds_qc.py",
+    "EAM:src/ensembl_annotation_metrics/workflows/cds_validation.py"
+   ],
+   "module_ids": [
+    "mod.legacy_translation_validity",
+    "ext.eam_cds_qc",
+    "ext.eam_cds_validation",
+    "plan.ev_protein_hits"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/diamond_tsv.py",
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/support/protein_hits.py"
+   ],
+   "outputs": [
+    "evidence/protein_hits/{summary,transcripts}.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "protein lengths agree with features/cds_integrity.cds.tsv.gz"
+   ],
+   "acceptance_criteria": [
+    "query set sha256 equals the assessed annotation's derived proteins"
+   ],
+   "exclusions": [
+    "running DIAMOND stays outside assess (generation)"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md",
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.protein.busco_omark",
+   "workstream": "protein",
+   "title": "BUSCO and OMArk adapters",
+   "objective": "Read existing BUSCO short_summary JSON/full_table and OMArk summaries, check that they describe the assessed annotation's proteins, and report completeness with lineage/version.",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [],
+   "shared_interface": true,
+   "parallel_note": "reader can start now (existing outputs on shared storage)",
+   "scientific_questions": [
+    "How to prove the BUSCO run used this annotation's proteins (sha of .faa)?"
+   ],
+   "input_ids": [
+    "in.busco_output",
+    "in.omark_output"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.multi_predictor",
+    "ds.synthetic_unit"
+   ],
+   "data_notes": "BUSCO protein-mode outputs exist for some predictors' outputs; none for the release coding annotations",
+   "blocking_missing_inputs": [
+    "MI10"
+   ],
+   "code_references": [],
+   "module_ids": [
+    "plan.ev_completeness",
+    "ext.busco_audit_branch"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/busco.py",
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/omark.py"
+   ],
+   "outputs": [
+    "evidence/completeness/summary.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "lineage, BUSCO version and mode reported in every row",
+    "review branch origin/feature/BUSCO_audit first"
+   ],
+   "exclusions": [
+    "BUSCO is not run inside assess"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.tx.longread_reader",
+   "workstream": "transcriptomic",
+   "title": "Long-read transcript-model reader (BED12/GTF/GFF3)",
+   "objective": "Read transcript models (StringTie3 catalogs as GTF/BED12, IsoQuant BED12) into an observation table of transcripts, exons and intron chains.",
+   "priority": "P1",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "parallel with protein readers",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.transcript_models_bed12",
+    "in.transcript_models_gtf"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit",
+    "ds.class.longread_models"
+   ],
+   "data_notes": "StringTie3 catalogs (GTF/BED12 with catalog.json and checksums) for many project assemblies",
+   "blocking_missing_inputs": [
+    "MI22"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/star_sj.py",
+    "src/python/ensembl/genes/annotation_qc/parsers/annotation.py"
+   ],
+   "module_ids": [
+    "plan.ev_transcript_models",
+    "mod.model"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/transcript_models.py",
+    "PROPOSED: tests/annotation_qc/test_transcript_models_reader.py"
+   ],
+   "outputs": [
+    "evidence/observations/transcript_models.tsv.gz"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "BED12 and GTF of the same catalog give identical intron chains"
+   ],
+   "acceptance_criteria": [
+    "formats bed12, gtf, gff3 registered",
+    "catalog.json checksums recorded as provenance"
+   ],
+   "exclusions": [
+    "no per-read BAM parsing"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md",
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.tx.longread_support",
+   "workstream": "transcriptomic",
+   "title": "Long-read intron-chain and structure support",
+   "objective": "Classify annotated transcripts by long-read support: exact intron chain, compatible subset, junction-only, terminal boundary deltas.",
+   "priority": "P2",
+   "status": "needs_decision",
+   "depends_on": [
+    "task.tx.longread_reader",
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [
+    "dec.longread_source_policy"
+   ],
+   "shared_interface": true,
+   "parallel_note": "",
+   "scientific_questions": [
+    "Is a catalog built with the annotation as guide independent?",
+    "Tolerance for terminal boundaries?",
+    "How to treat mono-exonic models?"
+   ],
+   "input_ids": [
+    "in.transcript_models_bed12",
+    "in.transcript_models_gtf"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.longread_models",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "long-read catalogs; where UTR products were built from the same long-read data, long-read support of UTR boundaries is not independent",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/support/junctions.py",
+    "EAM:src/utr_qc/assessment.py"
+   ],
+   "module_ids": [
+    "plan.ev_transcript_support",
+    "ext.utr_qc_refinement"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/support/transcript_models.py"
+   ],
+   "outputs": [
+    "evidence/transcript_support/{summary,transcripts}.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "M1 rows lr.intron_chain_support and lr.terminal_boundary_delta implemented or superseded explicitly"
+   ],
+   "exclusions": [
+    "no UTR modification",
+    "not error evidence"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md",
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.tx.bigwig_coverage",
+   "workstream": "transcriptomic",
+   "title": "bigWig coverage reader and support",
+   "objective": "Read stranded/unstranded bigWig coverage and report exon and junction-flank coverage of annotated features, reusing EAM splice-site-consistency logic.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [],
+   "shared_interface": true,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.bigwig_coverage"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.short_read_regression",
+    "ds.class.short_read_undeclared"
+   ],
+   "data_notes": "short-read bigWigs exist for a few regression mammals only; check their data-use restrictions (dec.heldout_policy)",
+   "blocking_missing_inputs": [
+    "MI07",
+    "MI19"
+   ],
+   "code_references": [
+    "EAM:src/ensembl_annotation_metrics/metrics/splice_site_consistency.py"
+   ],
+   "module_ids": [
+    "ext.eam_splice_site_consistency",
+    "plan.ev_coverage"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/bigwig.py",
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/support/coverage.py"
+   ],
+   "outputs": [
+    "evidence/coverage/{summary,features}.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "pyBigWig missing -> not_available missing_dependency"
+   ],
+   "acceptance_criteria": [
+    "strand of each track declared and checked"
+   ],
+   "exclusions": [
+    "no normalisation across samples beyond declared scaling"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.tx.assembled_transcripts",
+   "workstream": "transcriptomic",
+   "title": "Short-read assembled transcript support (StringTie, Scallop)",
+   "objective": "Assess annotated transcripts against short-read assembled transcripts using the long-read transcript-model reader and support.",
+   "priority": "P3",
+   "status": "blocked",
+   "depends_on": [
+    "task.tx.longread_support"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.assembled_transcripts_short_read"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit"
+   ],
+   "data_notes": "none located",
+   "blocking_missing_inputs": [
+    "MI19"
+   ],
+   "code_references": [],
+   "module_ids": [
+    "plan.ev_transcript_models",
+    "plan.ev_transcript_support"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "as task.tx.longread_support, source type short-read assembly"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "locate genebuild Scallop outputs first"
+   ],
+   "exclusions": [
+    "no new biological evidence generated without approval"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.tx.junction_bed_reader",
+   "workstream": "transcriptomic",
+   "title": "Junction BED reader (if needed)",
+   "objective": "Add a junction_bed reader feeding the existing junction support, only if a producer of junction BED files is adopted.",
+   "priority": "P3",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.junction_bed"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/star_sj.py",
+    "EAM:src/ensembl_annotation_metrics/metrics/splice_site_consistency.py"
+   ],
+   "module_ids": [
+    "plan.ev_junction_bed",
+    "mod.ev_junction_support"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/junction_bed.py"
+   ],
+   "outputs": [
+    "evidence/observations/junction_bed.tsv.gz"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "same junctions as star_sj give identical junction_support rows"
+   ],
+   "acceptance_criteria": [
+    "0-based BED converted to 1-based introns exactly"
+   ],
+   "exclusions": [
+    "no change to junction_support.json"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.utr.frozen_export",
+   "workstream": "utr",
+   "title": "Frozen, versioned UTR QC export from EAM",
+   "objective": "Define and commit the export the unified QC reads (UTR product layout plus a per-transcript decision table), including the batch orchestration code.",
+   "priority": "P1",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.utr_export_contract"
+   ],
+   "shared_interface": true,
+   "parallel_note": "EAM-side; independent of unified code",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.utr_qc_export"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.utr_products",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "UTR product directories (manifest.json format_version 2, refined GTFs)",
+   "blocking_missing_inputs": [
+    "MI18"
+   ],
+   "code_references": [
+    "EAM:src/utr_qc/refined_gtf.py",
+    "EAM:src/utr_qc/handover.py"
+   ],
+   "module_ids": [
+    "ext.utr_qc_refinement",
+    "ext.utr_release2_batch"
+   ],
+   "proposed_locations": [
+    "PROPOSED: EAM scripts/utr_release2/ (batch code)",
+    "PROPOSED: EAM utr_qc export of a per-transcript TSV"
+   ],
+   "outputs": [
+    "export schema document; versioned export"
+   ],
+   "tests": [
+    "EAM tests; manifest sha256 checks"
+   ],
+   "acceptance_criteria": [
+    "an existing UTR product directory validates against the schema"
+   ],
+   "exclusions": [
+    "the unified QC never modifies UTRs"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/ARCHITECTURE.md",
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.utr.adapter",
+   "workstream": "utr",
+   "title": "Read-only unified UTR adapter",
+   "objective": "Register a UTR QC export as evidence, verify annotation and FASTA identity from its manifest, and report UTR classes without recomputing them.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.utr.frozen_export",
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [],
+   "shared_interface": true,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.utr_qc_export",
+    "in.annotation",
+    "in.genome_fasta"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.utr_products",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "UTR products whose manifest annotation checksum equals the assessed coding annotation",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/manifest.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/registration.py"
+   ],
+   "module_ids": [
+    "plan.utr_adapter"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/utr_qc_export.py"
+   ],
+   "outputs": [
+    "evidence/utr/{summary,transcripts}.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "sha mismatch -> incompatible, not assessed"
+   ],
+   "acceptance_criteria": [
+    "counts per confidence class equal the export"
+   ],
+   "exclusions": [
+    "no UTR refinement or recomputation inside assess"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "task.intrinsic.coding_boundary",
+   "workstream": "intrinsic",
+   "title": "Convention-independent coding-boundary and stop-codon classification",
+   "objective": "Classify each coding transcript's start/stop status independently of whether the stop codon is inside the CDS, so predictors with different conventions are comparable.",
+   "priority": "P1",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.coding_boundary_definition"
+   ],
+   "shared_interface": false,
+   "parallel_note": "independent of evidence work",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.genome_fasta",
+    "in.annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit",
+    "ds.class.reference_regression",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "coding annotations from several providers (stop-codon convention varies)",
+   "blocking_missing_inputs": [
+    "MI05"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/cds_integrity.py",
+    "src/python/ensembl/genes/annotation_qc/metrics/pairwise/stop_codons.py",
+    "tests/annotation_qc/test_cds_utr_invariance.py"
+   ],
+   "module_ids": [
+    "mod.cds_integrity",
+    "plan.coding_boundary"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/coding_boundary.py"
+   ],
+   "outputs": [
+    "metrics.tsv rows (new ids) and features/coding_boundary.tsv.gz"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "stop-harmonised and original cat_internal give identical classes"
+   ],
+   "acceptance_criteria": [
+    "existing cds_integrity rows unchanged (identity 249d897943b1506f kept)"
+   ],
+   "exclusions": [
+    "annotation not modified"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.intrinsic.cds_utr_overlap",
+   "workstream": "intrinsic",
+   "title": "CDS/5'UTR overlap diagnostics and the 12 deferred feature-branch tests",
+   "objective": "Specify and implement CDS/5'UTR overlap diagnostics (including cross-transcript overlaps such as NTE) and port the 12 deferred tests of tests/annotation_qc/test_features.py.",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [
+    "task.intrinsic.coding_boundary"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit",
+    "ds.class.reference_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/structure.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/validity.py"
+   ],
+   "module_ids": [
+    "mod.validity",
+    "plan.cds_utr_overlap"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/cds_utr_overlap.py"
+   ],
+   "outputs": [
+    "diagnostics rows; features table"
+   ],
+   "tests": [
+    "the 12 deferred tests (test_overlap_*, test_cds_utr5_overlap_summary_*) adapted"
+   ],
+   "acceptance_criteria": [
+    "definitions agreed before porting"
+   ],
+   "exclusions": [
+    "no change to existing validity rows"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.ncrna.evidence",
+   "workstream": "intrinsic",
+   "title": "Non-coding RNA evidence",
+   "objective": "Assess ncRNA genes against Rfam/covariance-model or reference evidence per biotype, using the project's non-coding GTF collection as development data.",
+   "priority": "P3",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.ncrna_metrics"
+   ],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.ncrna_annotation",
+    "in.ncrna_evidence"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.ncrna_annotations",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "non-coding GTFs from mixed sources, including miRMachine records",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [
+    "mod.composition",
+    "plan.ncrna_evidence",
+    "ext.release2_ncrna_collection"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "evidence/ncrna/summary.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "sources reported separately; no pooling of community and Ensembl sets"
+   ],
+   "exclusions": [
+    "ncRNA counts in composition unchanged"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.repeat.inventory",
+   "workstream": "repeats",
+   "title": "Repeat inventory and metric design",
+   "objective": "Inspect a few repeat BigBeds per source (fields, naming, chromosome names vs FASTA) and define repeat-overlap metrics as diagnostics.",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [
+    "dec.repeat_input_type"
+   ],
+   "shared_interface": true,
+   "parallel_note": "independent",
+   "scientific_questions": [
+    "Which sources are comparable across assemblies?",
+    "Soft-masking vs repeat tracks?",
+    "Which overlap unit (bp, feature fraction)?"
+   ],
+   "input_ids": [
+    "in.repeat_bigbed",
+    "in.repeat_bigwig"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.repeat_tracks",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "repeat BigBed/BigWig per source; sources not uniform across assemblies; some assemblies have none",
+   "blocking_missing_inputs": [
+    "MI23"
+   ],
+   "code_references": [],
+   "module_ids": [
+    "ext.ensembl_repeat_tracks"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "proposed metric rows; per-source field table"
+   ],
+   "tests": [
+    "review"
+   ],
+   "acceptance_criteria": [
+    "every metric labelled diagnostic, not error evidence"
+   ],
+   "exclusions": [
+    "no repeat masking or annotation"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md",
+    "docs/annotation_qc/INPUT_DATA.md"
+   ]
+  },
+  {
+   "id": "task.repeat.reader",
+   "workstream": "repeats",
+   "title": "Repeat interval reader and assembly compatibility",
+   "objective": "Read BigBed repeat intervals per source with chromosome-size compatibility against the assessed FASTA.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.repeat.inventory"
+   ],
+   "decisions": [
+    "dec.repeat_input_type"
+   ],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.repeat_bigbed"
+   ],
+   "validation_dataset_ids": [
+    "ds.synthetic_unit",
+    "ds.class.repeat_tracks"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/compatibility.py"
+   ],
+   "module_ids": [
+    "plan.ev_repeats"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/readers/repeat_bigbed.py"
+   ],
+   "outputs": [
+    "evidence/observations/repeats.<source>.tsv.gz"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "chromosome-size mismatch -> incompatible"
+   ],
+   "acceptance_criteria": [
+    "optional dependency for BigBed declared"
+   ],
+   "exclusions": [
+    "sources never merged silently"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.repeat.overlap",
+   "workstream": "repeats",
+   "title": "Annotation/repeat overlap",
+   "objective": "Report overlap of genome, genes, CDS, exons, UTRs and ncRNA with repeats per source without double counting.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.repeat.reader",
+    "task.evidence.summary_interface"
+   ],
+   "decisions": [],
+   "shared_interface": true,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.repeat_bigbed",
+    "in.annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.repeat_tracks",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [
+    "plan.repeat_overlap"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/support/repeat_overlap.py"
+   ],
+   "outputs": [
+    "evidence/repeats/{summary,features}.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "bp counted once per feature class per source"
+   ],
+   "acceptance_criteria": [
+    "sources distinct",
+    "diagnostic wording in the report"
+   ],
+   "exclusions": [
+    "repeat overlap is not error evidence"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.repeat.prediction_differences",
+   "workstream": "repeats",
+   "title": "Repeat-associated prediction differences and reporting",
+   "objective": "Relate comparator disagreements (missed, extra, split/merged genes) to repeat context, per source.",
+   "priority": "P3",
+   "status": "blocked",
+   "depends_on": [
+    "task.repeat.overlap",
+    "task.report.comparator_diagnostics"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.repeat_bigbed",
+    "in.reference_annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.repeat_tracks",
+    "ds.class.multi_predictor"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [
+    "plan.repeat_overlap",
+    "plan.comparator_diagnostics"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "report section; per-gene table"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "no causal wording"
+   ],
+   "exclusions": [
+    "no change to comparator metrics"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.evidence.summary_interface",
+   "workstream": "reporting",
+   "title": "Common evidence summary interface",
+   "objective": "Define and implement one machine-readable summary written by every support module (starting from junction_support summary.tsv), and the report section that reads it.",
+   "priority": "P1",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.evidence_summary_schema"
+   ],
+   "shared_interface": true,
+   "parallel_note": "SHARED INTERFACE: decide before new support modules write outputs",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.synthetic_assess_mini",
+    "ds.class.short_read_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/evidence/support/junctions.py",
+    "src/python/ensembl/genes/annotation_qc/report/render.py",
+    "docs/annotation_qc/assessment_bundle.md"
+   ],
+   "module_ids": [
+    "mod.ev_junction_support",
+    "plan.evidence_summary",
+    "mod.report"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/evidence/summary.py; bundle schema 1.2"
+   ],
+   "outputs": [
+    "evidence/summary.tsv"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "junction_support summary rows reproduced exactly"
+   ],
+   "acceptance_criteria": [
+    "schema documented in assessment_bundle.md",
+    "existing evidence files unchanged"
+   ],
+   "exclusions": [
+    "no confidence score"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/ARCHITECTURE.md",
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.report.comparator_diagnostics",
+   "workstream": "reporting",
+   "title": "Advanced comparator diagnostics",
+   "objective": "Derive event-level diagnostics (exon gain/loss, retained intron, boundary shifts, split/merge) from comparator per-gene outputs without redefining cmp.* metrics.",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.reference_annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.reference_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [
+    "MI04"
+   ],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/reference.py",
+    "src/python/ensembl/genes/annotation_qc/metrics/pairwise/"
+   ],
+   "module_ids": [
+    "mod.reference",
+    "plan.comparator_diagnostics",
+    "ext.cds_prediction_audit"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/reference_diagnostics.py"
+   ],
+   "outputs": [
+    "features/reference_diagnostics.tsv.gz"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)"
+   ],
+   "acceptance_criteria": [
+    "M1 agr.* proposed rows implemented or explicitly dropped"
+   ],
+   "exclusions": [
+    "comparator untouched (scheme-2 identity kept)"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.report.multi_annotation",
+   "workstream": "reporting",
+   "title": "Multi-annotation report",
+   "objective": "One offline report comparing several bundles of the same assembly (only rows with identical definitions and populations side by side).",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "independent",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.reference_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/report/render.py"
+   ],
+   "module_ids": [
+    "mod.report",
+    "plan.multi_report"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/report/multi.py"
+   ],
+   "outputs": [
+    "multi_report.html"
+   ],
+   "tests": [
+    "offline check",
+    "values equal the bundles"
+   ],
+   "acceptance_criteria": [
+    "stop-harmonised variants shown with their originals, never ranked"
+   ],
+   "exclusions": [
+    "no ranking score"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.report.multi_species",
+   "workstream": "reporting",
+   "title": "Multi-species report",
+   "objective": "Cross-assembly summary of bundles (Tier 2 panel), keeping clade, scope and definition version visible.",
+   "priority": "P3",
+   "status": "blocked",
+   "depends_on": [
+    "task.report.multi_annotation",
+    "task.prod.tier2_regression"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [
+    "plan.multi_report"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "multi_species.html"
+   ],
+   "tests": [
+    "values equal bundles"
+   ],
+   "acceptance_criteria": [
+    "no pooled cross-species score"
+   ],
+   "exclusions": [
+    "no universal thresholds"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.report.dashboard_fungi_integration",
+   "workstream": "reporting",
+   "title": "Fungi/apicomplexa dashboard integration",
+   "objective": "Review the 4 commits of branch ccd8bfe (775d33c, 995a4fa, 727beab, ccd8bfe) and integrate or redesign the clade views.",
+   "priority": "P3",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.fungi_ui"
+   ],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.fungi_comparator_set"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/dashboard/",
+    "src/python/ensembl/genes/annotation_qc/benchmark/validation.py"
+   ],
+   "module_ids": [
+    "ext.dashboard_fungi_apicomplexa",
+    "mod.benchmark_dashboard"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "dashboard views"
+   ],
+   "tests": [
+    "test_benchmark_*",
+    "test_mammal_*"
+   ],
+   "acceptance_criteria": [
+    "mammal dashboard v1.0.1 outputs unchanged"
+   ],
+   "exclusions": [
+    "dashboard computes no metric"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "task.report.evidence_profiles",
+   "workstream": "reporting",
+   "title": "Combined evidence profiles",
+   "objective": "Show, per gene or transcript, which evidence types support it (profile), without a universal confidence score.",
+   "priority": "P3",
+   "status": "blocked",
+   "depends_on": [
+    "task.evidence.summary_interface",
+    "task.tx.longread_support",
+    "task.protein.miniprot_support"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.gene_confidence_tsv"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.short_read_regression",
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [
+    "plan.evidence_summary",
+    "ext.gene_confidence"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "features/evidence_profile.tsv.gz; report section"
+   ],
+   "tests": [
+    "profiles reproduce each module's classes"
+   ],
+   "acceptance_criteria": [
+    "unknown independence shown distinctly from confirmed circularity"
+   ],
+   "exclusions": [
+    "no unvalidated universal confidence score"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.prod.comparator_import_path",
+   "workstream": "production",
+   "title": "Comparator subprocess import-path fix",
+   "objective": "Make the comparator subprocess import the installed package regardless of the working directory (today PYTHONSAFEPATH=1 is required).",
+   "priority": "P1",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "independent; changes reference identity -> re-register",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.synthetic_assess_mini",
+    "ds.class.reference_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/reference.py"
+   ],
+   "module_ids": [
+    "mod.reference"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "unchanged bundles"
+   ],
+   "tests": [
+    "expected-value tests on a synthetic fixture (Tier 0)",
+    "full suite passes with no existing test changed, plus the new testss",
+    "existing bundles regenerate byte-identically (components not touched keep their fingerprints)",
+    "run assess from the source checkout without PYTHONSAFEPATH"
+   ],
+   "acceptance_criteria": [
+    "comparator outputs byte-identical",
+    "new reference fingerprint registered"
+   ],
+   "exclusions": [
+    "no comparator definition change"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/ARCHITECTURE.md",
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md"
+   ]
+  },
+  {
+   "id": "task.prod.main_integration",
+   "workstream": "production",
+   "title": "Integration with main on a separate branch",
+   "objective": "Merge main (187 commits ahead) into a new integration branch, resolve conflicts, and show all regression outputs unchanged.",
+   "priority": "P1",
+   "status": "needs_decision",
+   "depends_on": [],
+   "decisions": [
+    "dec.publication_target"
+   ],
+   "shared_interface": false,
+   "parallel_note": "coordinate: touches every file",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.reference_regression",
+    "ds.class.mammal_comparator_set"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [],
+   "proposed_locations": [],
+   "outputs": [
+    "integration branch"
+   ],
+   "tests": [
+    "full suite",
+    "regression 202/202 outputs",
+    "six-mammal dashboard regression"
+   ],
+   "acceptance_criteria": [
+    "feature/unified-annotation-qc left untouched"
+   ],
+   "exclusions": [
+    "no force-push, no rebase of the feature branch"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/HANDOVER.md"
+   ]
+  },
+  {
+   "id": "task.prod.linux_hpc_validation",
+   "workstream": "production",
+   "title": "Linux/HPC install and validation",
+   "objective": "Install from the constraints file on the Linux compute cluster, run the test suite and regenerate the regression bundles; compare them with the macOS bundles.",
+   "priority": "P1",
+   "status": "ready",
+   "depends_on": [
+    "task.data.shared_dev_staging"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.synthetic_assess_mini",
+    "ds.class.reference_regression"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [],
+   "proposed_locations": [],
+   "outputs": [
+    "validation note; registered Linux builds"
+   ],
+   "tests": [
+    "full suite passes (527 passed / 6 skipped at handover)",
+    "bundle checksums equal (or differences explained)"
+   ],
+   "acceptance_criteria": [
+    "identity status verified on Linux"
+   ],
+   "exclusions": [
+    "no Release-wide runs"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_GUIDE.md",
+    "docs/annotation_qc/DATA_ACCESS.md"
+   ]
+  },
+  {
+   "id": "task.prod.six_mammal_regression",
+   "workstream": "production",
+   "title": "Full six-mammal regression",
+   "objective": "Run the R1 six-mammal benchmark regression with the unified build and compare with the frozen baseline.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.prod.linux_hpc_validation"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.mammal_comparator_set"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [
+    "MI15"
+   ],
+   "code_references": [],
+   "module_ids": [
+    "mod.benchmark_dashboard"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "regression report"
+   ],
+   "tests": [
+    "legacy-key regression identical"
+   ],
+   "acceptance_criteria": [
+    "24/24 identical (as D11)"
+   ],
+   "exclusions": [
+    "regression only"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.prod.identity_verification",
+   "workstream": "production",
+   "title": "Improved evidence/bundle identity verification",
+   "objective": "Store the component file lists in manifests so evidence components and the bundle writer can be recomputed and verified from a bundle.",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [
+    "dec.register_comparator_builds"
+   ],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.synthetic_assess_mini"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/identity.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/components.py",
+    "src/python/ensembl/genes/annotation_qc/benchmark/registry.py"
+   ],
+   "module_ids": [
+    "mod.registry"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "manifest field (bundle schema minor version)"
+   ],
+   "tests": [
+    "test_identity.py extended"
+   ],
+   "acceptance_criteria": [
+    "all existing fingerprints unchanged"
+   ],
+   "exclusions": [
+    "no scheme change without a new scheme id"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "task.prod.packaging_release",
+   "workstream": "production",
+   "title": "Packaging, deployment and release strategy",
+   "objective": "Versioning, wheel build, console entry points (evidence check as subcommand?), and release notes.",
+   "priority": "P2",
+   "status": "needs_decision",
+   "depends_on": [
+    "task.prod.main_integration"
+   ],
+   "decisions": [
+    "dec.v101_column_renames",
+    "dec.publication_target"
+   ],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "pyproject.toml",
+    "tests/annotation_qc/test_packaging.py"
+   ],
+   "module_ids": [
+    "mod.evidence_check_cli",
+    "mod.bundle"
+   ],
+   "proposed_locations": [],
+   "outputs": [
+    "release tag; wheel"
+   ],
+   "tests": [
+    "install from wheel and run assess_mini"
+   ],
+   "acceptance_criteria": [
+    "identities registered for the released build"
+   ],
+   "exclusions": [],
+   "doc_references": [
+    "docs/annotation_qc/QUICKSTART.md"
+   ]
+  },
+  {
+   "id": "task.prod.batch_runner",
+   "workstream": "production",
+   "title": "Batch runner and scalability",
+   "objective": "Run assess over many assemblies (Slurm), with resume, per-assembly logs and resource accounting.",
+   "priority": "P2",
+   "status": "ready",
+   "depends_on": [],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "independent",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [
+    "src/python/ensembl/genes/annotation_qc/assessment/runner.py",
+    "src/python/ensembl/genes/annotation_qc/assessment/genome.py"
+   ],
+   "module_ids": [
+    "plan.batch_runner",
+    "mod.bundle"
+   ],
+   "proposed_locations": [
+    "PROPOSED: src/python/ensembl/genes/annotation_qc/assessment/batch.py or a workflow outside the package"
+   ],
+   "outputs": [
+    "batch inventory TSV"
+   ],
+   "tests": [
+    "two-assembly smoke run"
+   ],
+   "acceptance_criteria": [
+    "memory/time per assembly recorded"
+   ],
+   "exclusions": [
+    "no runs over 345 assemblies without approval"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.prod.tier2_regression",
+   "workstream": "production",
+   "title": "Tier 2 cross-clade baseline",
+   "objective": "Run intrinsic assessment (no evidence) on the 12 Tier 2 panel assemblies and freeze the outputs as a regression baseline.",
+   "priority": "P2",
+   "status": "blocked",
+   "depends_on": [
+    "task.data.release2_access",
+    "task.prod.linux_hpc_validation",
+    "task.prod.batch_runner"
+   ],
+   "decisions": [
+    "dec.release2_snapshot",
+    "dec.heldout_policy"
+   ],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [
+    "in.genome_fasta",
+    "in.annotation"
+   ],
+   "validation_dataset_ids": [
+    "ds.class.cross_clade_panel"
+   ],
+   "data_notes": "genome and coding annotation of each panel assembly",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [],
+   "proposed_locations": [],
+   "outputs": [
+    "12 bundles + checksums"
+   ],
+   "tests": [
+    "rerun reproducibility"
+   ],
+   "acceptance_criteria": [
+    "all modules succeed or fail with a recorded reason"
+   ],
+   "exclusions": [
+    "no evidence generation",
+    "no policy tuning on validation/test assemblies"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  },
+  {
+   "id": "task.prod.tier3_scalability",
+   "workstream": "production",
+   "title": "Tier 3 release-wide validation",
+   "objective": "Intrinsic assessment over the whole release once Tier 2 passes, with explicit approval.",
+   "priority": "P3",
+   "status": "blocked",
+   "depends_on": [
+    "task.prod.tier2_regression"
+   ],
+   "decisions": [],
+   "shared_interface": false,
+   "parallel_note": "",
+   "scientific_questions": [],
+   "input_ids": [],
+   "validation_dataset_ids": [
+    "ds.class.release_wide"
+   ],
+   "data_notes": "",
+   "blocking_missing_inputs": [],
+   "code_references": [],
+   "module_ids": [],
+   "proposed_locations": [],
+   "outputs": [
+    "release-wide inventory of bundles"
+   ],
+   "tests": [
+    "sampled re-runs identical"
+   ],
+   "acceptance_criteria": [
+    "approval recorded before launch"
+   ],
+   "exclusions": [
+    "not before approval"
+   ],
+   "doc_references": [
+    "docs/annotation_qc/DEVELOPMENT_ROADMAP.md"
+   ]
+  }
+ ]
+}

@@ -1,15 +1,32 @@
 # Annotation QC — repository handover (2026-12-10)
 
 This page covers where the annotation assessment code lives, what each part is, and what is
-known to be incomplete. For installing and running it, see [QUICKSTART.md](QUICKSTART.md).
-For the bundle and its definitions, see [assessment_bundle.md](assessment_bundle.md).
+known to be incomplete.
+
+**Documentation map:**
+
+| document | for |
+|---|---|
+| [QUICKSTART.md](QUICKSTART.md) | installing, testing, running the example |
+| [assessment_bundle.md](assessment_bundle.md) | every output file, column and definition version |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | code layout, extension points, which file changes which implementation identity |
+| [INPUT_DATA.md](INPUT_DATA.md) | inputs per capability, development data tiers and dataset classes, release products, generators |
+| [DATA_ACCESS.md](DATA_ACCESS.md) | data-root variables, what goes in Git, data-use rules, reproducing results |
+| [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) | how to add an evidence module (STAR as the worked example), registration |
+| [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | recommended first tasks, tasks, decisions, missing inputs, data type → task map |
+| [catalogues/](catalogues/README.md) | the same information as TSV/JSON with stable ids, plus a consistency check |
+| [AGENTS.md](../../AGENTS.md) | rules for coding agents and contributors |
+
+**Project data are not in this repository.** Named datasets, storage locations and data-use
+assignments are in an internal data inventory for authorised project developers
+([INPUT_DATA.md §3](INPUT_DATA.md#3-project-data-authorised-developers)).
 
 ## 1. Repositories and ownership
 
 | repository | branch | role |
 |---|---|---|
 | `Ensembl/ensembl-genes` (this one) | **`feature/unified-annotation-qc`** | **Authoritative** for the unified assessment (`annotation-qc assess`/`report`), STAR evidence, the comparator, benchmark and dashboard. Not pushed or merged. |
-| `ensembl-annotation-metrics` (EAM; remote `leannehaggerty/ensembl-annotation-metrics`) | **`experimental/utr_refinement`** (`211bcab`, pushed) | **Authoritative** for the CDS/protein QC, splice-site consistency, UTR completeness, UTR assessment and refinement (`utr_qc`), and the dataset split. It is a separate package with no code shared with this repository. `main` is 5 commits behind. |
+| `ensembl-annotation-metrics` (EAM; remote `leannehaggerty/ensembl-annotation-metrics`) | **`experimental/utr_refinement`** (`63941af`; `211bcab` and earlier are pushed, `63941af` (handover notes) is local) | **Authoritative** for the CDS/protein QC, splice-site consistency, UTR completeness, UTR assessment and refinement (`utr_qc`), and the dataset split. It is a separate package with no code shared with this repository. `main` is 5 commits behind. |
 
 Where each implemented component lives:
 
@@ -76,8 +93,8 @@ fingerprints and are `verified`.
 | superseded or uncertain, kept and documented | `runners/assess_translation_validity.py`, `metrics/events.py`, `parsers/parse_agat.py`, `parsers/interpro.py`, `metrics/genome_wide_metrics.py`, `metrics/feature_wide_metrics.py`, `notebooks/Example.ipynb`, `config/*` (used by `parse-agat`) |
 | generated or disposable (removed or ignored) | the five empty placeholders (removed); `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.claude/`, local result folders (ignored) |
 
-Development evidence outside the repository is kept unchanged under
-`compare_code_cleaning/unified_annotation_qc/`. That includes the milestone reports, every
+Development evidence outside the repository is kept unchanged in the internal handover
+archive (available to project developers). That includes the milestone reports, every
 historical result bundle and the regression tables.
 
 ## 4. Remaining limitations
@@ -100,16 +117,17 @@ historical result bundle and the regression tables.
   `python -m ensembl.genes.annotation_qc.assessment.evidence.cli check`.
 - **Evidence coverage**
   - STAR `SJ.out.tab` is the only evidence that is read and assessed.
-  - Protein-to-genome, long-read, coverage and UTR evidence are design only
-    (`M2_EVIDENCE_INTERFACE.md`, Part B of the bundle schema) and **not available**.
+  - Protein-to-genome, long-read, coverage and UTR evidence are design only (Part B of the
+    bundle schema) and **not available**.
+  - The tasks are in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 - **Deferred intrinsic task:** the coding span with or without stop codons, and the CDS/UTR
-  overlap diagnostics (M2.1c decision 11).
+  overlap diagnostics (M2.1c decision 11). These are `task.intrinsic.coding_boundary` and
+  `task.intrinsic.cds_utr_overlap`.
 - **Platforms:** tested on macOS arm64 only (Python 3.12.16 and 3.13.11). Linux has not been
   re-run since the mammal dashboard v1.0.1.
 
 ## 5. Consolidation
 
-No migration was done. A safe plan is proposed separately, in the handover report
-(`compare_code_cleaning/unified_annotation_qc/handover_20261210/MIGRATION_PROPOSAL.md`). It
-covers integrating `fungi-apicomplexa`, bringing the branch up to date with `main`, and the
+No migration was done. A safe plan is proposed separately, in the internal handover report
+(`MIGRATION_PROPOSAL.md`). It covers integrating `fungi-apicomplexa`, bringing the branch up to date with `main`, and the
 long-term relationship between this package and EAM.

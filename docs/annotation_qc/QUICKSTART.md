@@ -108,7 +108,7 @@ python -m pip install "pytest>=7,<9"
 python -m pytest -p no:cacheprovider -q tests/annotation_qc
 ```
 
-Expected: `526 passed, 6 skipped`. The 6 skipped tests need the private mammalian release
+Expected: `527 passed, 6 skipped`. The 6 skipped tests need the private mammalian release
 configurations (`ANNOTATION_QC_MAMMAL_CONFIGS`).
 
 To develop against the source tree without installing, use a separate environment that
