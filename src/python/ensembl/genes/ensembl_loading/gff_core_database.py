@@ -97,24 +97,25 @@ def load_seq_regions_from_fna(
                 (seq_region_id, get_or_create_attrib_type(cursor, "toplevel")),
             )
 
+        region_attributes = list((seq_region_attributes or {}).get(name, []))
+
         if name.upper() in {"MT", "CHRM", "CHRMT"}:
-            mitochondrial_attributes = [
-                ("sequence_location", "mitochondrial_chromosome")
-            ]
-            mitochondrial_attributes.extend((seq_region_attributes or {}).get(name, []))
+            region_attributes.insert(
+                0, ("sequence_location", "mitochondrial_chromosome")
+            )
+
             if mitochondrial_codon_table and not any(
-                code == "codon_table" for code, _ in mitochondrial_attributes
+                code == "codon_table" for code, _ in region_attributes
             ):
-                mitochondrial_attributes.append(
-                    ("codon_table", mitochondrial_codon_table)
-                )
-            for code, value in mitochondrial_attributes:
-                attrib_type_id = get_or_create_attrib_type(cursor, code)
-                cursor.execute(
-                    "INSERT IGNORE INTO seq_region_attrib "
-                    "(seq_region_id, attrib_type_id, value) VALUES (%s,%s,%s)",
-                    (seq_region_id, attrib_type_id, value),
-                )
+                region_attributes.append(("codon_table", mitochondrial_codon_table))
+
+        for code, value in region_attributes:
+            attrib_type_id = get_or_create_attrib_type(cursor, code)
+            cursor.execute(
+                "INSERT IGNORE INTO seq_region_attrib "
+                "(seq_region_id, attrib_type_id, value) VALUES (%s,%s,%s)",
+                (seq_region_id, attrib_type_id, value),
+            )
 
         seq_region_ids[name] = seq_region_id
 
