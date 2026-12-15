@@ -238,6 +238,11 @@ def add_create_core_db_options(
             "release 114 GitHub schema, use an empty string to skip"
         ),
     )
+    parser.add_argument(
+        "--genebuild-yyyymm",
+        default=None,
+        help="Core database build year and month (YYYYMM). Defaults to current month.",
+    )
 
 
 def add_refseq_target_options(parser: argparse.ArgumentParser) -> None:
@@ -433,6 +438,7 @@ def run_create_core(args: argparse.Namespace) -> int:
         schema_sql_path=args.schema_sql_path,
         source_config=source_config,
         deduplicate_exons=args.deduplicate_exons,
+        genebuild_yyyymm=args.genebuild_yyyymm,
     )
     LOGGER.info("Loaded core database: %s", db_name)
     return 0

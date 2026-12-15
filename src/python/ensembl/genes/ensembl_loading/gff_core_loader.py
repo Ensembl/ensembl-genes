@@ -83,6 +83,7 @@ def load_to_ensembl_core(
     logger: logging.Logger | None = None,
     source_config: GffSourceConfig = REFSEQ_CONFIG,
     deduplicate_exons: bool = True,
+    genebuild_yyyymm: str | None = None,
 ) -> str:
     """Load converted GFF3/GTF and FASTA files into an Ensembl-style core database.
 
@@ -100,6 +101,7 @@ def load_to_ensembl_core(
         species_name,
         assembly_accession,
         source_config=source_config,
+        genebuild_yyyymm=genebuild_yyyymm,
     )
 
     log.info("Connecting to MySQL server %s:%s", db_host, db_port)

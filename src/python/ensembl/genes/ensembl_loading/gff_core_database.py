@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
@@ -96,24 +97,25 @@ def load_seq_regions_from_fna(
                 (seq_region_id, get_or_create_attrib_type(cursor, "toplevel")),
             )
 
+        region_attributes = list((seq_region_attributes or {}).get(name, []))
+
         if name.upper() in {"MT", "CHRM", "CHRMT"}:
-            mitochondrial_attributes = [
-                ("sequence_location", "mitochondrial_chromosome")
-            ]
-            mitochondrial_attributes.extend((seq_region_attributes or {}).get(name, []))
+            region_attributes.insert(
+                0, ("sequence_location", "mitochondrial_chromosome")
+            )
+
             if mitochondrial_codon_table and not any(
-                code == "codon_table" for code, _ in mitochondrial_attributes
+                code == "codon_table" for code, _ in region_attributes
             ):
-                mitochondrial_attributes.append(
-                    ("codon_table", mitochondrial_codon_table)
-                )
-            for code, value in mitochondrial_attributes:
-                attrib_type_id = get_or_create_attrib_type(cursor, code)
-                cursor.execute(
-                    "INSERT IGNORE INTO seq_region_attrib "
-                    "(seq_region_id, attrib_type_id, value) VALUES (%s,%s,%s)",
-                    (seq_region_id, attrib_type_id, value),
-                )
+                region_attributes.append(("codon_table", mitochondrial_codon_table))
+
+        for code, value in region_attributes:
+            attrib_type_id = get_or_create_attrib_type(cursor, code)
+            cursor.execute(
+                "INSERT IGNORE INTO seq_region_attrib "
+                "(seq_region_id, attrib_type_id, value) VALUES (%s,%s,%s)",
+                (seq_region_id, attrib_type_id, value),
+            )
 
         seq_region_ids[name] = seq_region_id
 
@@ -264,24 +266,39 @@ def derive_refseq_core_db_name(
     species_name: str,
     assembly_accession: str,
     ensembl_release: str | None = None,
+    genebuild_yyyymm: str | None = None,
 ) -> str:
     """Return the core DB name used for RefSeq core creation."""
 
     species_token = species_db_name_token(species_name)
     accession_token = refseq_accession_db_token(assembly_accession)
     release = ensembl_release or core_schema_version()
-    return f"{species_token}_{accession_token}_core_{release}_1"
+
+    date_suffix = genebuild_yyyymm or datetime.now().strftime("%Y%m")
+
+    if (
+        len(date_suffix) != 6
+        or not date_suffix.isdigit()
+        or not 1 <= int(date_suffix[4:]) <= 12
+    ):
+        raise ValueError("genebuild_yyyymm must use YYYYMM format, e.g. 202612")
+
+    return f"{species_token}_{accession_token}_core_{release}_{date_suffix}"
 
 
 def derive_core_db_name(
     species_name: str,
     assembly_accession: str,
     source_config: GffSourceConfig = GENERIC_GFF_CONFIG,
+    genebuild_yyyymm: str | None = None,
 ) -> str:
     """Return the core DB name for the selected loading source."""
-
     if source_config.name == REFSEQ_CONFIG.name:
-        return derive_refseq_core_db_name(species_name, assembly_accession)
+        return derive_refseq_core_db_name(
+            species_name,
+            assembly_accession,
+            genebuild_yyyymm=genebuild_yyyymm,
+        )
 
     species_token = species_db_name_token(species_name)
     assembly_token = assembly_accession.split("_", 1)[1].replace(".", "_")
