@@ -591,6 +591,42 @@ def _orphan_refseq_pseudogene_mrnas(gff_path: str) -> frozenset[str]:
     )
 
 
+@lru_cache(maxsize=8)
+def _orphan_refseq_chloroplast_coding_mrnas(gff_path: str) -> frozenset[str]:
+    """Find parentless coding mRNAs on explicitly identified chloroplast regions."""
+    chloroplast_regions: set[str] = set()
+    orphan_mrnas: dict[str, str] = {}
+    cds_flags: dict[str, list[bool]] = {}
+    with Path(gff_path).open(encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("#"):
+                continue
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) != 9 or fields[2] not in {"region", "mRNA", "CDS"}:
+                continue
+            attributes = dict(
+                part.split("=", 1) for part in fields[8].split(";") if "=" in part
+            )
+            if fields[2] == "region":
+                if attributes.get("genome", "").lower() == "chloroplast":
+                    chloroplast_regions.add(fields[0])
+            elif fields[2] == "mRNA":
+                if attributes.get("ID") and not attributes.get("Parent"):
+                    orphan_mrnas[attributes["ID"]] = fields[0]
+            else:
+                is_pseudo = attributes.get("pseudo", "").lower() == "true"
+                for parent in attributes.get("Parent", "").split(","):
+                    if parent:
+                        cds_flags.setdefault(parent, []).append(is_pseudo)
+    return frozenset(
+        transcript_id
+        for transcript_id, seq_name in orphan_mrnas.items()
+        if seq_name in chloroplast_regions
+        and cds_flags.get(transcript_id)
+        and not any(cds_flags[transcript_id])
+    )
+
+
 def parse_converted_gff3(
     converted_gff_path: str | Path,
     logger: logging.Logger | None = None,
@@ -705,7 +741,18 @@ def parse_converted_gff3(
                     in _orphan_refseq_pseudogene_mrnas(str(gff_path))
                 )
 
-                if (feature_type == "tRNA" and not parent_value) or orphan_pseudogene:
+                orphan_chloroplast_coding = (
+                    source_config.name == REFSEQ_CONFIG.name
+                    and feature_type == "mRNA"
+                    and not parent_value
+                    and attributes.get(source_config.transcript_id_attribute)
+                    in _orphan_refseq_chloroplast_coding_mrnas(str(gff_path))
+                )
+                if (
+                    (feature_type == "tRNA" and not parent_value)
+                    or orphan_pseudogene
+                    or orphan_chloroplast_coding
+                ):
                     # Reconciliation creates the missing GeneRecord.
                     gene_id = f"synthetic_gene_{transcript_id}"
                 else:
