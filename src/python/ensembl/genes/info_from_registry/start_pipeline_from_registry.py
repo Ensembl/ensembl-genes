@@ -36,7 +36,6 @@ from pathlib import Path
 from typing import Any
 
 import pymysql  # type: ignore
-
 from ensembl.genes.info_from_registry.assign_species_prefix import get_species_prefix
 from ensembl.genes.info_from_registry.assign_stable_space import get_stable_space
 from ensembl.genes.info_from_registry.build_anno_commands import (
@@ -48,6 +47,10 @@ from ensembl.genes.info_from_registry.create_config import (
     edit_config_main,
 )
 from ensembl.genes.info_from_registry.create_pipe_reg import create_registry_entry
+from ensembl.genes.info_from_registry.get_asm_busco import (
+    get_asm_busco_from_registry,
+    write_assembly_busco_json,
+)
 from ensembl.genes.info_from_registry.taxonomy_helper import (
     assign_clade,
     assign_clade_info_custom_loading,
@@ -903,6 +906,8 @@ def main(  # pylint:disable=too-many-branches, too-many-statements, too-many-loc
 
             output_params = get_info_for_pipeline_main(settings, info_dict, gca)
             create_dir(output_params["output_path"])
+            assembly_busco = get_asm_busco_from_registry(server_info, gca)
+            write_assembly_busco_json(output_params["output_path"], assembly_busco)
             edit_config_main(main_settings, output_params, pipeline_type)
 
             projection_source_info = current_projection_source_db(
@@ -1020,6 +1025,9 @@ def main(  # pylint:disable=too-many-branches, too-many-statements, too-many-loc
                     os.makedirs(d, exist_ok=True)
                 except Exception as e:
                     raise RuntimeError(f"Failed to create dir: {d}") from e
+
+            assembly_busco = get_asm_busco_from_registry(server_info, gca)
+            write_assembly_busco_json(output_params["output_path"], assembly_busco)
 
         # Store output params
         output_params["pipeline"] = pipeline_type
