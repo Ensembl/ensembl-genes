@@ -1,0 +1,9 @@
+ensembl.genes.nextflowified_anno.nf_params_from_registry
+========================================================
+
+Source: ``src/python/ensembl/genes/nextflowified_anno/nf_params_from_registry.py``
+
+.. automodule:: ensembl.genes.nextflowified_anno.nf_params_from_registry
+   :members:
+   :show-inheritance:
+   :undoc-members:

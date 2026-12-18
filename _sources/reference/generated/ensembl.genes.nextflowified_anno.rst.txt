@@ -1,0 +1,12 @@
+ensembl.genes.nextflowified_anno
+================================
+
+Source directory: ``src/python/ensembl/genes/nextflowified_anno``
+
+Folders, Scripts, and Files
+---------------------------
+
+.. toctree::
+   :maxdepth: 2
+
+   nf_params_from_registry <ensembl.genes.nextflowified_anno.nf_params_from_registry>
