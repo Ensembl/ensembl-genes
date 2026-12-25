@@ -331,6 +331,10 @@ def resolve_biotype(
         )
 
     if source_config.name == REFSEQ_CONFIG.name and feature_type == "transcript":
+        # Generic RefSeq rows can carry the RNA type only in gbkey.
+        overrides = source_config.transcript_biotype_overrides
+        if gbkey.endswith("RNA") and gbkey in overrides:
+            return overrides[gbkey]
         if feature_id.startswith(("NR_", "XR_")):
             return "lncRNA"
         return "protein_coding"
