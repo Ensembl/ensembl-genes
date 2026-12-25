@@ -159,10 +159,8 @@ my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
   my $slices = $slice_adaptor->fetch_all('toplevel');
   my $gene_adaptor = $db->get_GeneAdaptor();
   my $meta_adaptor = $db->get_MetaContainerAdaptor();
-  my $gca = $meta_adaptor->single_value_by_key('assembly.accession');
-  if ($gca =~ /^GCF_/) {
-    $gca = $meta_adaptor->single_value_by_key('assembly.alt_accession', 1);
-  }
+  # Paired assemblies may differ in sequence content.
+  my $accession = $meta_adaptor->single_value_by_key('assembly.accession');
 
   my $assembly_name = $meta_adaptor->single_value_by_key('assembly.name');
   my $assembly_maps = {};
@@ -196,20 +194,7 @@ my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
   my $scientific_name = $meta_adaptor->single_value_by_key('species.scientific_name');
   my $taxon_id = $meta_adaptor->single_value_by_key('species.taxonomy_id');
 
-  my $stats_file = '';
-  my @tried_stats_paths;
-  for my $candidate (assembly_stats_name_candidates($assembly_name)) {
-    my $candidate_file = $gca.'_'.$candidate.'_assembly_stats.txt';
-    my $candidate_path = $ftp_base.'/'.substr($gca, 0, 3).'/'.substr($gca, 4, 3).'/'.substr($gca, 7, 3).'/'.substr($gca, 10, 3).'/'.$gca.'_'.$candidate.'/'.$candidate_file;
-    push @tried_stats_paths, $candidate_path;
-    my $exit_status = system('wget', '-q', '-P', $output_dir, $candidate_path);
-    if ($exit_status == 0 && -s $output_dir.'/'.$candidate_file) {
-      $stats_file = $candidate_file;
-      last;
-    }
-  }
-  die "Could not download assembly statistics for $gca. Tried: ".join(', ', @tried_stats_paths)
-    unless $stats_file;
+  my $report = fetch_assembly_stats($ftp_base, $accession, $assembly_name, \&download_ncbi);
 
   my $stats_keys = {
    'total-length' => '',
@@ -226,10 +211,7 @@ my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
    'date' => '',
   };
 
-  open(IN, $output_dir."/".$stats_file);
-  while(<IN>) {
-    my $line = $_;
-    chomp($line);
+  for my $line (split /\r?\n/, $report) {
     if($line =~ /^\# Sex\:\s+(.+)/) {
       $stats_keys->{'sex'} = $1;
     }
@@ -238,23 +220,14 @@ my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
       $stats_keys->{'date'} = $1;
     }
 
-    unless($line =~ /^all/) {
-      next;
-    }
-
-    my @ele = split("\t",$line);
-    my $key = $ele[4];
-    $ele[5] =~ /\d+/;
-    my $val = $&;
-    unless(exists($stats_keys->{$key})) {
-      next;
-    }
-
-    $stats_keys->{$key} = $val;
+    my @fields = split /\t/, $line;
+    next unless @fields >= 6 && $fields[0] eq 'all';
+    my ($key, $value) = @fields[4,5];
+    next unless exists $stats_keys->{$key} && $value =~ /^\d+$/;
+    $stats_keys->{$key} = $value;
   }
-  close IN;
 
-    infer_missing_contig_n50($stats_keys);
+  infer_missing_contig_n50($stats_keys);
 
   my $coding_genes = [];
   my $non_coding_genes = [];
@@ -321,7 +294,7 @@ my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
                         $strain,
                         $taxon_id,
                         $assembly_name,
-                        $gca,
+                        $accession,
                         $stats_keys->{'date'},
                         $stats_keys->{'contig-N50'},
                         $stats_keys->{'total-length'},
@@ -431,18 +404,57 @@ my $assembly_result = print_result(@final_assembly_stats);;
 exit;
 
 
-# Only equate contig and scaffold N50 when the assembly report demonstrates
-# one sequence component per scaffold and no reported gaps.
-# Try original NCBI archive name first. Some historical FTP directories
-# replace hyphens in the assembly name with underscores (e.g. JCVI-cmg-v1.0).
+sub download_ncbi {
+  my ($url) = @_;
+  open my $fh, '-|', 'wget', '-q', '-O', '-', $url or die "Cannot start wget: $!";
+  local $/;
+  my $body = <$fh>;
+  return unless close $fh;
+  return $body;
+}
+
+sub fetch_assembly_stats {
+  my ($base, $accession, $assembly_name, $download) = @_;
+  die "Expected a versioned GCA or GCF assembly accession\n"
+    unless defined $accession && $accession =~ /\A(GC[AF])_([0-9]{3})([0-9]{3})([0-9]{3})\.[0-9]+\z/;
+  my $parent = "$base/$1/$2/$3/$4/";
+  my $source = $1 eq 'GCF' ? 'RefSeq' : 'GenBank';
+  my @dirs = map { $accession . '_' . $_ } assembly_stats_name_candidates($assembly_name);
+  my %seen;
+  my @tried;
+  # Consult the archive index only when the metadata-based names fail.
+  for my $lookup (0, 1) {
+    if ($lookup) {
+      my $index = $download->($parent) // '';
+      @dirs = $index =~ m{href=["'](\Q$accession\E_[A-Za-z0-9_.-]+)/["']}g;
+    }
+    for my $dir (@dirs) {
+      next if $seen{$dir}++ || $dir =~ /[^A-Za-z0-9_.-]/;
+      my $url = "$parent$dir/${dir}_assembly_stats.txt";
+      push @tried, $url;
+      my $body = $download->($url) // '';
+      my @ids = $body =~ /^#[ \t]*(?:$source assembly|Assembly) accession:[ \t]*(\S+)/mg;
+      next unless @ids && !grep { $_ ne $accession } @ids;
+      next unless $body =~ /^all\t[^\t\n]*\t[^\t\n]*\t[^\t\n]*\ttotal-length\t[1-9][0-9]*\r?$/m;
+      warn "Assembly statistics for $accession from $url\n";
+      return $body;
+    }
+  }
+  die "No verified assembly statistics for $accession under $parent. Tried: @tried\n";
+}
+
 sub assembly_stats_name_candidates {
   my ($assembly_name) = @_;
+  $assembly_name //= '';
+  $assembly_name =~ s/\s/_/g;
   my @candidates = ($assembly_name);
   (my $underscored = $assembly_name) =~ s/-/_/g;
   push @candidates, $underscored if $underscored ne $assembly_name;
   return @candidates;
 }
 
+# Only equate contig and scaffold N50 when the assembly report demonstrates
+# one sequence component per scaffold and no reported gaps.
 sub infer_missing_contig_n50 {
   my ($stats) = @_;
   return 0 if defined($stats->{'contig-N50'}) && $stats->{'contig-N50'} ne '';
