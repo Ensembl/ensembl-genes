@@ -13,6 +13,7 @@
 # limitations under the License.
 
 use warnings;
+use File::Path qw(make_path);
 use strict;
 use feature 'say';
 use Data::Dumper;
@@ -370,6 +371,7 @@ my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
                              'assembly.stats.toplevel_sequences' => $$assembly_stats[13],
                              'assembly.stats.component_sequences' => $$assembly_stats[14],
                              'assembly.stats.gc_percentage' => $$assembly_stats[15]);
+  make_path($output_dir) unless -d $output_dir;
   my $filename = $output_dir . "/stats_" . $dbname . ".sql";
   open(SQLOUT, ">", $filename)  or die "Cannot open file: $!";;
   print SQLOUT "USE " . $dbname .";\n"; 
