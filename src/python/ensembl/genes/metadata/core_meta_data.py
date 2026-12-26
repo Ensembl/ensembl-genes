@@ -111,19 +111,77 @@ def mysql_fetch_data(
     return info
 
 
+def get_ncbi_datasets_assembly_metadata(
+    accession: str, truth_dict: dict[str, Any]
+) -> dict[str, str]:
+    """Obtain accession-specific assembly identity from NCBI Datasets v2."""
+    del truth_dict  # Keep a matching interface with the ENA metadata reader.
+    url = (
+        "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/accession/"
+        f"{accession}/dataset_report"
+    )
+    response = requests.get(url, timeout=(5, 20))
+    response.raise_for_status()
+    reports = response.json().get("reports", [])
+    matching = [report for report in reports if report.get("accession") == accession]
+    if len(matching) != 1:
+        raise ValueError(f"Expected one NCBI assembly report for {accession}")
+
+    report = matching[0]
+    organism = report.get("organism") or {}
+    assembly = report.get("assembly_info") or {}
+    name = assembly.get("assembly_name")
+    tax_id = organism.get("tax_id")
+    if not name or not tax_id:
+        raise ValueError(f"Missing NCBI assembly name or tax ID for {accession}")
+
+    result = {
+        "assembly.name": str(name).replace(" ", "_"),
+        "organism.taxonomy_id": str(tax_id),
+    }
+    level = assembly.get("assembly_level")
+    if level:
+        result["assembly.level"] = str(level)
+    release_date = assembly.get("release_date")
+    if release_date:
+        # NCBI release date, not ENA-LAST-UPDATED.
+        result["assembly.date"] = str(release_date)[:7]
+    biosample = (assembly.get("biosample") or {}).get("accession")
+    if biosample:
+        result["organism.biosample_id"] = str(biosample)
+    return result
+
+
+def get_assembly_metadata_with_fallback(
+    refseq_accession: str, gca_accession: str, truth_dict: dict[str, Any]
+) -> dict[str, str]:
+    """Prefer accession-verified NCBI data; use ENA only if NCBI fails."""
+    try:
+        return get_ncbi_datasets_assembly_metadata(refseq_accession, truth_dict)
+    except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+        logger.warning("NCBI Datasets unavailable for %s: %s", refseq_accession, error)
+
+    try:
+        return get_ena_metadata(gca_accession, truth_dict)
+    except (
+        requests.RequestException,
+        ValueError,
+        KeyError,
+        TypeError,
+        xmltodict.expat.ExpatError,
+    ) as error:
+        raise RuntimeError(
+            f"Neither NCBI Datasets nor ENA supplied assembly metadata for "
+            f"{refseq_accession} (GenBank {gca_accession})"
+        ) from error
+
+
 def get_ena_metadata(accession: str, truth_dict: dict[str, Any]) -> dict[str, str]:
-    """Fetch assembly metadata from ENA XML API.
-
-    Args:
-        accession (str): Assembly accession (e.g., GCA_000001405.28)
-        truth_dict (Dict[str, Any]): Dictionary containing truth values for metadata.
-
-    Returns:
-        Dict[str, str]: Dictionary containing metadata from ENA.
-    """
+    """Fetch assembly metadata from ENA XML API."""
     return_dict: dict[str, str] = {}
     assembly_url = f"https://www.ebi.ac.uk/ena/browser/api/xml/{accession}"
-    assembly_xml = requests.get(assembly_url)
+    assembly_xml = requests.get(assembly_url, timeout=(5, 20))
+    assembly_xml.raise_for_status()
     assembly_dict = xmltodict.parse(assembly_xml.text)
 
     assembly_attribs = assembly_dict["ASSEMBLY_SET"]["ASSEMBLY"]["ASSEMBLY_ATTRIBUTES"][
@@ -511,11 +569,12 @@ def main() -> None:
         gca_accession, user=server_info["meta"]["db_user"]
     )
 
-    # get metadata from ENA records
-    try:
-        truth_dict.update(get_ena_metadata(gca_accession, truth_dict))
-    except KeyError:
-        logger.critical("No assembly accession found, cannot process any further")
+    # Prefer accession-verified NCBI data; ENA remains a bounded fallback.
+    truth_dict.update(
+        get_assembly_metadata_with_fallback(
+            core_dict["assembly.accession"], gca_accession, truth_dict
+        )
+    )
 
     # Some ENA and NCBI records do not expose a BioSample ID. Use the stable
     # GCA accession chain as the final fallback for known assemblies.

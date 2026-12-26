@@ -118,6 +118,18 @@ def get_annotation_report_url(
 
     url = NCBI_DATASETS_REPORT_URL.format(accession=quote(accession, safe=""))
     response = http_session.get(url, timeout=timeout)
+
+    if getattr(response, "status_code", None) == 429:
+        fallback_url = NCBI_DATASETS_GENOME_URL.format(
+            accession=quote(accession, safe="")
+        )
+        LOGGER.warning(
+            "NCBI rate limited annotation-report lookup for %s; using %s",
+            accession,
+            fallback_url,
+        )
+        return fallback_url
+
     response.raise_for_status()
     report_url = _find_annotation_report_url(response.json())
     if report_url:

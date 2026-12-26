@@ -13,6 +13,7 @@
 # limitations under the License.
 
 use warnings;
+use File::Path qw(make_path);
 use strict;
 use feature 'say';
 use Data::Dumper;
@@ -116,7 +117,7 @@ my @final_non_coding_stats = (\@non_coding_headers);
 my @final_pseudogene_stats = (\@pseudogene_headers);
 my @final_assembly_stats = (\@assembly_headers);
 
-my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
+my $ftp_base = 'https://ftp.ncbi.nlm.nih.gov/genomes/all';
 
   say "Processing: ".$dbname;
 
@@ -159,16 +160,18 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
   my $slices = $slice_adaptor->fetch_all('toplevel');
   my $gene_adaptor = $db->get_GeneAdaptor();
   my $meta_adaptor = $db->get_MetaContainerAdaptor();
-  my $gca = $meta_adaptor->single_value_by_key('assembly.accession');
-  if ($gca =~ /^GCF_/) {
-    $gca = $meta_adaptor->single_value_by_key('assembly.alt_accession', 1);
-  }
+  # Paired assemblies may differ in sequence content.
+  my $accession = $meta_adaptor->single_value_by_key('assembly.accession');
 
   my $assembly_name = $meta_adaptor->single_value_by_key('assembly.name');
-  open(my $assembly_names_file, '<', $assembly_names_input_file);
-  my @lines = <$assembly_names_file>;
-  close $assembly_names_file;
-  my $assembly_maps;
+  my $assembly_maps = {};
+  my @lines;
+  if ($assembly_names_input_file ne '') {
+    open(my $assembly_names_file, '<', $assembly_names_input_file)
+      or die "Cannot read assembly names file $assembly_names_input_file: $!";
+    @lines = <$assembly_names_file>;
+    close $assembly_names_file;
+  }
   foreach my $line (@lines) {
     chomp $line;
     my @entries = split / /, $line;
@@ -192,22 +195,14 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
   my $scientific_name = $meta_adaptor->single_value_by_key('species.scientific_name');
   my $taxon_id = $meta_adaptor->single_value_by_key('species.taxonomy_id');
 
-  my $stats_file = $gca.'_'.$assembly_name.'_assembly_stats.txt';
-  my $stats_path = $ftp_base.'/'.substr($gca, 0, 3).'/'.substr($gca, 4, 3).'/'.substr($gca, 7, 3).'/'.substr($gca, 10, 3).'/'.$gca.'_'.$assembly_name.'/'.$stats_file;
-
-  my $stats_cmd = "wget -P ".$output_dir." ".$stats_path;
-  my $result = system($stats_cmd);
-  if($result) {
-    die "wget command returned a non-zero exit code. Command line used:\n".$stats_cmd;
-  }
-
-  unless(-e  $output_dir."/".$stats_file) {
-    die "Could not download the report file. Path used: ".$stats_path;
-  }
+  my $report = fetch_assembly_stats($ftp_base, $accession, $assembly_name, \&download_ncbi);
 
   my $stats_keys = {
    'total-length' => '',
    'contig-N50' => '',
+   'scaffold-N50' => '',
+   'scaffold-count' => '',
+   'unspanned-gaps' => '',
    'total-gap-length' => '',
    'top-level-count' => '',
    'component-count' => '',
@@ -217,10 +212,7 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
    'date' => '',
   };
 
-  open(IN, $output_dir."/".$stats_file);
-  while(<IN>) {
-    my $line = $_;
-    chomp($line);
+  for my $line (split /\r?\n/, $report) {
     if($line =~ /^\# Sex\:\s+(.+)/) {
       $stats_keys->{'sex'} = $1;
     }
@@ -229,21 +221,14 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
       $stats_keys->{'date'} = $1;
     }
 
-    unless($line =~ /^all/) {
-      next;
-    }
-
-    my @ele = split("\t",$line);
-    my $key = $ele[4];
-    $ele[5] =~ /\d+/;
-    my $val = $&;
-    unless(exists($stats_keys->{$key})) {
-      next;
-    }
-
-    $stats_keys->{$key} = $val;
+    my @fields = split /\t/, $line;
+    next unless @fields >= 6 && $fields[0] eq 'all';
+    my ($key, $value) = @fields[4,5];
+    next unless exists $stats_keys->{$key} && $value =~ /^\d+$/;
+    $stats_keys->{$key} = $value;
   }
-  close IN;
+
+  infer_missing_contig_n50($stats_keys);
 
   my $coding_genes = [];
   my $non_coding_genes = [];
@@ -310,7 +295,7 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
                         $strain,
                         $taxon_id,
                         $assembly_name,
-                        $gca,
+                        $accession,
                         $stats_keys->{'date'},
                         $stats_keys->{'contig-N50'},
                         $stats_keys->{'total-length'},
@@ -386,6 +371,7 @@ my $ftp_base = 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all';
                              'assembly.stats.toplevel_sequences' => $$assembly_stats[13],
                              'assembly.stats.component_sequences' => $$assembly_stats[14],
                              'assembly.stats.gc_percentage' => $$assembly_stats[15]);
+  make_path($output_dir) unless -d $output_dir;
   my $filename = $output_dir . "/stats_" . $dbname . ".sql";
   open(SQLOUT, ">", $filename)  or die "Cannot open file: $!";;
   print SQLOUT "USE " . $dbname .";\n"; 
@@ -419,6 +405,76 @@ my $assembly_result = print_result(@final_assembly_stats);;
 
 exit;
 
+
+sub download_ncbi {
+  my ($url) = @_;
+  open my $fh, '-|', 'wget', '-q', '-O', '-', $url or die "Cannot start wget: $!";
+  local $/;
+  my $body = <$fh>;
+  return unless close $fh;
+  return $body;
+}
+
+sub fetch_assembly_stats {
+  my ($base, $accession, $assembly_name, $download) = @_;
+  die "Expected a versioned GCA or GCF assembly accession\n"
+    unless defined $accession && $accession =~ /\A(GC[AF])_([0-9]{3})([0-9]{3})([0-9]{3})\.[0-9]+\z/;
+  my $parent = "$base/$1/$2/$3/$4/";
+  my $source = $1 eq 'GCF' ? 'RefSeq' : 'GenBank';
+  my @dirs = map { $accession . '_' . $_ } assembly_stats_name_candidates($assembly_name);
+  my %seen;
+  my @tried;
+  # Consult the archive index only when the metadata-based names fail.
+  for my $lookup (0, 1) {
+    if ($lookup) {
+      my $index = $download->($parent) // '';
+      @dirs = $index =~ m{href=["'](\Q$accession\E_[A-Za-z0-9_.-]+)/["']}g;
+    }
+    for my $dir (@dirs) {
+      next if $seen{$dir}++ || $dir =~ /[^A-Za-z0-9_.-]/;
+      my $url = "$parent$dir/${dir}_assembly_stats.txt";
+      push @tried, $url;
+      my $body = $download->($url) // '';
+      my @ids = $body =~ /^#[ \t]*(?:$source assembly|Assembly) accession:[ \t]*(\S+)/mg;
+      next unless @ids && !grep { $_ ne $accession } @ids;
+      next unless $body =~ /^all\t[^\t\n]*\t[^\t\n]*\t[^\t\n]*\ttotal-length\t[1-9][0-9]*\r?$/m;
+      warn "Assembly statistics for $accession from $url\n";
+      return $body;
+    }
+  }
+  die "No verified assembly statistics for $accession under $parent. Tried: @tried\n";
+}
+
+sub assembly_stats_name_candidates {
+  my ($assembly_name) = @_;
+  $assembly_name //= '';
+  $assembly_name =~ s/\s/_/g;
+  my @candidates = ($assembly_name);
+  (my $underscored = $assembly_name) =~ s/-/_/g;
+  push @candidates, $underscored if $underscored ne $assembly_name;
+  return @candidates;
+}
+
+# Only equate contig and scaffold N50 when the assembly report demonstrates
+# one sequence component per scaffold and no reported gaps.
+sub infer_missing_contig_n50 {
+  my ($stats) = @_;
+  return 0 if defined($stats->{'contig-N50'}) && $stats->{'contig-N50'} ne '';
+
+  for my $key ('scaffold-N50', 'scaffold-count', 'component-count',
+               'total-gap-length', 'spanned-gaps', 'unspanned-gaps') {
+    return 0 unless defined($stats->{$key}) && $stats->{$key} =~ /^\d+$/;
+  }
+
+  return 0 unless $stats->{'scaffold-count'} > 0;
+  return 0 unless $stats->{'scaffold-count'} == $stats->{'component-count'};
+  return 0 unless $stats->{'total-gap-length'} == 0;
+  return 0 unless $stats->{'spanned-gaps'} == 0;
+  return 0 unless $stats->{'unspanned-gaps'} == 0;
+
+  $stats->{'contig-N50'} = $stats->{'scaffold-N50'};
+  return 1;
+}
 
 sub print_result {
   my (@results) = @_;

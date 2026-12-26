@@ -150,6 +150,13 @@ is `Name`. If it is missing, the normalized transcript ID is used.
 The transcript is linked to its parent gene by normalized IDs. If the parent
 gene was not present in the GFF, reconciliation creates a synthetic gene later.
 
+For RefSeq mRNAs without a `Parent` attribute, the loader accepts coding
+transcripts on sequences explicitly marked `genome=chloroplast` or
+`genome=plasmid` by a region row. At least one linked CDS is required and
+none may be marked `pseudo=true`. A separate rule handles all-pseudo CDS
+sets. Reconciliation uses the transcript strand and coordinates for the
+synthetic gene, regardless of overlapping genes.
+
 ### Exon Rows
 
 A GFF row with `type == exon` is attached to the transcript identified by the

@@ -159,7 +159,7 @@ def parse_assembly_report_metadata(
                 metadata["annotation.provider_name"] = "NCBI RefSeq"
             elif header_key == "date" and header_value:
                 normalized_date = normalize_assembly_report_date(header_value)
-                metadata["assembly.date"] = normalized_date
+                metadata["assembly.date"] = normalized_date[:7]
                 metadata["genebuild.start_date"] = normalized_date
             elif header_key == "taxid" and header_value:
                 metadata["species.taxonomy_id"] = header_value
@@ -183,11 +183,11 @@ def parse_assembly_report_metadata(
         metadata["species.display_name"] = metadata["species.scientific_name"]
     # add species.production_name
     metadata["species.production_name"] = (
-        f"{species_db_name_token(metadata['species.scientific_name'])}_"
+        f"{species_db_name_token(species_name)}_"
         f"{refseq_accession_db_token(metadata['assembly.accession'])}"
     )
     metadata["species.url"] = (
-        f"{species_url_token(metadata['species.scientific_name'])}_"
+        f"{species_url_token(species_name)}_"
         f"{refseq_accession_db_token(metadata['assembly.accession'])}"
     )
 
